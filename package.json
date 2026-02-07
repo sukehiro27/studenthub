@@ -13,6 +13,7 @@
     "@nuxt/eslint": "^1.13.0",
     "@nuxt/ui": "^4.4.0",
     "eslint": "^9.39.2",
+    "firebase": "^12.9.0",
     "nuxt": "^4.3.0",
     "tailwindcss": "^4.1.18",
     "typescript": "^5.9.3",
