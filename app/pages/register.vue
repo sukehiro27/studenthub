@@ -42,7 +42,7 @@
                   <div>
                     <p class="text-center text-sm">
                       Have an account?
-                      <NuxtLink to="/register" class="text-blue-500 hover:underline">Sign In</NuxtLink>
+                      <NuxtLink to="/" class="text-blue-500 hover:underline">Sign In</NuxtLink>
                     </p>
                   </div>
                 </UForm>
@@ -58,6 +58,9 @@
 <script setup lang="ts">
 import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
+import { ref } from 'vue'
+import { createUserWithEmailAndPassword } from 'firebase/auth'
+import { useFirebaseAuth } from '~/composables/useFirebaseAuth'
 
 const schema = z.object({
   firstname: z.string().min(1, 'Firstname is required'),
@@ -82,8 +85,37 @@ const state = reactive<Partial<Schema>>({
 })
 
 const toast = useToast()
+const error = ref<string | null>(null)
+const loading = ref(false)
+
+const { auth } = useFirebaseAuth()
+
 async function onSubmit(event: FormSubmitEvent<Schema>) {
-  toast.add({ title: 'Success', description: 'The form has been submitted.', color: 'success' })
+  loading.value = true
+  error.value = null
+
+  try {
+    await createUserWithEmailAndPassword(auth, state.email!, state.password!)
+
+    toast.add({
+      title: 'Success',
+      description: 'Your account has been created.',
+      color: 'success',
+    })
+
+    await navigateTo('/')
+  } catch (err: unknown) {
+    if (err instanceof Error) {
+      toast.add({
+        title: 'Error',
+        description: 'Registration failed, user may already exist.',
+        color: 'error',
+      })
+    }
+  } finally {
+    loading.value = false
+  }
+
   console.log(event.data)
 }
 </script>

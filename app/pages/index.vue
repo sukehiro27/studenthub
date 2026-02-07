@@ -22,7 +22,7 @@
 
                   <div class="flex items-center justify-between">
                     <UCheckbox label="Remember me" color="secondary" size="lg" />
-                    <NuxtLink to="/forgot-password" class="ml-2 text-sm text-blue-500 hover:underline">Forgot Password?</NuxtLink>
+                    <NuxtLink to="" class="ml-2 text-sm text-blue-500 hover:underline">Forgot Password?</NuxtLink>
                   </div>
 
                   <UButton type="submit" color="secondary" class="w-full h-10 rounded-full shadow-lg flex justify-center text-lg font-semibold">
@@ -38,6 +38,7 @@
                 </UForm>
               </div>
             </UCard>
+            <p class="text-center text-sm mt-4">© 2026 StudentHub. All rights reserved.</p>
           </div>
         </UContainer>
       </div>
@@ -48,6 +49,9 @@
 <script setup lang="ts">
 import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
+import { ref } from 'vue'
+import { signInWithEmailAndPassword } from 'firebase/auth'
+import { useFirebaseAuth } from '~/composables/useFirebaseAuth'
 
 const schema = z.object({
   email: z.email('Invalid email'),
@@ -62,8 +66,37 @@ const state = reactive<Partial<Schema>>({
 })
 
 const toast = useToast()
+const error = ref<string | null>(null)
+const loading = ref(false)
+
+const { auth } = useFirebaseAuth()
+
 async function onSubmit(event: FormSubmitEvent<Schema>) {
-  toast.add({ title: 'Success', description: 'The form has been submitted.', color: 'success' })
+  loading.value = true
+  error.value = null
+
+  try {
+    await signInWithEmailAndPassword(auth, state.email!, state.password!)
+
+    toast.add({
+      title: 'Success',
+      description: 'You have been logged in.',
+      color: 'success',
+    })
+
+    await navigateTo('/home')
+  } catch (err: unknown) {
+    if (err instanceof Error) {
+      toast.add({
+        title: 'Error',
+        description: 'Login failed, please check your credentials.',
+        color: 'error',
+      })
+    }
+  } finally {
+    loading.value = false
+  }
+
   console.log(event.data)
 }
 </script>
