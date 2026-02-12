@@ -59,7 +59,7 @@
 import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { ref } from 'vue'
-import { createUserWithEmailAndPassword } from 'firebase/auth'
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth'
 import { useFirebaseAuth } from '~/composables/useFirebaseAuth'
 
 const schema = z.object({
@@ -95,7 +95,12 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
   error.value = null
 
   try {
-    await createUserWithEmailAndPassword(auth, state.email!, state.password!)
+    const userCredential = await createUserWithEmailAndPassword(auth, state.email!, state.password!)
+
+    await updateProfile(userCredential.user, {
+      displayName: `${state.firstname} ${state.lastname}`,
+      photoURL: `https://ui-avatars.com/api/?name=${state.firstname}+${state.lastname}&background=random&size=128`
+    })
 
     toast.add({
       title: 'Success',

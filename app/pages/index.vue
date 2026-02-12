@@ -99,4 +99,13 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
   console.log(event.data)
 }
+
+const { user } = useFirebaseAuth()
+
+const router = useRouter()
+watch(user, (u) => {
+  if (u) {
+    router.replace('/home')
+  }
+}, { immediate: true })
 </script>

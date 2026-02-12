@@ -1,4 +1,4 @@
-import { getAuth, type Auth } from 'firebase/auth'
+import { getAuth, onAuthStateChanged, type Auth, type User, signOut } from 'firebase/auth'
 import { ref } from 'vue'
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 
@@ -15,15 +15,27 @@ const firebaseConfig = {
 let app: FirebaseApp | null = null
 let auth: Auth | null = null
 
+const user: Ref<User | null> = ref(null)
+
 export function useFirebaseAuth() {
 
   if (!app) app = initializeApp(firebaseConfig)
   if (!auth) auth = getAuth(app)
 
-  const user = ref(auth.currentUser)
+  onAuthStateChanged(auth, (firebaseUser) => {
+    user.value = firebaseUser
+  })
+
+  const logout = async () => {
+    if (!auth) return
+    await signOut(auth!)
+    user.value = null
+  }
+
 
   return {
     auth: auth!,
     user,
+    logout
   }
 }
