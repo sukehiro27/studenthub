@@ -1,0 +1,360 @@
+
+<template>
+  <div>
+    <NuxtPage />
+    
+    <div class="shadow-sm bg-white dark:bg-gray-900">
+      <UButton icon="i-lucide-x" class="p-4 bg-transparent active:bg-gray-200 text-gray-700" size="xl" @click="goBack"/>
+
+      <div class="flex gap-2 p-4">
+        <UAvatar :alt="profileUser.displayName || ''" :src="profileUser.photoURL || ''" class="w-20 h-20 mb-2" size="3xl"/>
+        <div class="flex flex-col">
+          <span class=" text-center text-xl pt-4 font-bold">{{ profileUser.displayName || '' }}</span>
+          <p class="font-semibold text-gray-400 text-sm">Follower: <span>{{ followersCount }}</span></p>
+        </div>
+      </div>
+        <span class="flex justify-center pb-2">{{ profileUser.bio || "No bio yet" }}</span>
+
+      <div class="flex gap-3 p-4">
+        <UButton v-if="isOwnProfile" class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" @click="editProfile()">Edit Profile</UButton>
+
+        <template v-else>
+          <UButton class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : 'Follow' }}</UButton>
+          <UButton class="w-full bg-gray-300 text-lg flex justify-center font-semibold rounded-full" @click="sendMessage()">Message</UButton>
+        </template>
+      </div>
+    </div>
+
+    <div>
+      <h2 class="p-4 font-semibold">Timeline ─┐</h2>
+
+      <div class="bg-white dark:bg-gray-900">
+          <div v-if="posts.length === 0">
+            <span class="text-center flex justify-center text-gray-400 py-4">No posts yet.</span>
+          </div>
+
+          <div v-for="post in posts" :key="post.id" class="bg-white dark:bg-gray-900 rounded-lg shadow-md mb-4">
+            <div class="flex items-center gap-3 p-4">
+              <UAvatar class="w-12 h-12" size="2xl" :alt="post.name" :src="post.avatar" />
+              <div class="flex-1">
+                <p class="text-md font-semibold text-gray-600 dark:text-white">{{ post.name }}</p>
+                <p class="text-sm text-gray-400">{{ formatPostTime(post.createdAt) }}</p>
+              </div>
+
+              <div>
+                <UPopover>
+                  <UButton icon="i-lucide-more-vertical" class="bg-transparent text-gray-700" />
+
+                  <template #content>
+                    <div v-if="post.userId === user?.uid" class="flex flex-col gap-2 p-2">
+                      <UButton class="bg-transparent text-blue-600 hover:bg-blue-50 justify-start" icon="i-lucide-edit" @click="handleEdit(post)">Edit</UButton>
+                      <UButton class="bg-transparent text-red-600 hover:bg-red-50 justify-start" icon="i-lucide-trash" @click="handleDelete(post)">Delete</UButton>
+                    </div>
+                  </template>
+                </UPopover>
+              </div>
+
+            </div>
+            <div class="p-2">
+              <p v-if="editingPost?.id !== post.id" class="text-gray-700 dark:text-white mb-2 mx-3">{{ post.content }}</p>
+
+              <div v-else class="flex flex-col gap 2">
+                <UTextarea v-model="editedContent" :rows="3" color="secondary" />
+                
+                <div class="flex gap-2">
+                  <UButton color="secondary" size="sm" @click="saveEdit">Save</UButton>
+                  <UButton color="error" size="sm" @click="cancelEdit">Cancel</UButton>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-0">
+                <UButton class="bg-transparent active:bg-gray-200 flex items-center gap-1" @click="toggleLike(post)">
+                  <UIcon name="i-lucide-heart" class="w-5 h-5" :class="post.liked ? 'text-red-500 fill-red-500' : 'text-gray-700 dark:text-white'" /><span class="text-gray-700 dark:text-white">{{ post.likes }}</span>
+                </UButton>
+                <div>
+                  <USlideover side="bottom" :open="activePost === post.id" @close="activePost = null">
+                    <UButton class="bg-transparent active:bg-gray-200" @click="openComments(post)">
+                      <UIcon name="i-lucide-message-square" class="text-gray-700 dark:text-white w-5 h-5" />
+                      <span class="text-gray-700 dark:text-white">{{ post.comments?.length || 0 }}</span>
+                    </UButton>
+
+                    <template #header>
+                      <div class="flex items-center justify-center py-2">
+                        <h2 class="text-xl font-bold text-center">Comments</h2>
+                        <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200" @click="activePost = null">
+                          <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
+                        </UButton>
+                      </div>
+                    </template>
+
+                    <template #body>
+                      <div v-if="!post.comments || post.comments.length === 0" class="p-4 text-gray-400">
+                        <p class="text-center py-4">no comments yet</p>
+                      </div>
+
+                      <div class="h-80">
+                        <div v-for="comment in post.comments" :key="comment.id" class="flex items-start gap-3 p-4 border-0">
+                          <UAvatar class="w-8 h-8" size="xl" :alt="comment.name" :src="comment.avatar" />
+                          <div class="flex-1">
+                            <div v-if="editingCommentId !== comment.id">
+                              <p class="text-sm font-semibold text-gray-600">{{ comment.name }} <span class="text-xs text-gray-400">. {{ formatPostTime(comment.createdAt) }}</span></p>
+                              <p class="text-gray-700">{{ comment.text }}</p>
+                            </div>
+
+                            <div v-else class="flex flex-col gap-2">
+                              <UInput v-model="editedCommentText"/>
+                              <div class="flex gap-2">
+                                <UButton size="xs" color="secondary" @click="saveCommentEdit(post.id, comment.id)">Save</UButton>
+                                <UButton size="xs" color="error" variant="soft" @click="cancelCommentEdit">Cancel</UButton>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div v-if="comment.userId === user?.uid">
+                            <UPopover>
+                              <UButton class="text-gray-500" icon="i-lucide-more-vertical" size="xs" variant="ghost" />
+
+                              <template #content>
+                                <div class="flex flex-col gap-2 p-2">
+                                  <UButton size="sm" class="bg-transparent text-blue-500" icon="i-lucide-edit" @click="startEditComment(comment)">Edit</UButton>
+                                  <UButton size="sm" class="bg-transparent text-red-500" icon="i-lucide-trash" @click="handleDeleteComment(post.id, comment.id)">Delete</UButton>
+                                </div>
+                              </template>
+                            </UPopover>
+                          </div>
+                        </div>
+
+
+                        <div class="flex items-center gap-3 p-4 border-t-0 fixed bottom-0 left-0 w-full bg-white">
+                            <UInput v-model="post.newComment" placeholder="Add a comment..." color="secondary" size="xl" style="border-radius: 20px;" class="w-full" @keyup.enter="addComment(post)" />
+                          <UButton class="bg-transparent active:bg-gray-200" @click="addComment(post)">
+                            <UIcon name="i-lucide-send" class="text-gray-700 w-6 h-6" />
+                          </UButton>
+                        </div>
+                      </div>
+                    </template>
+                  </USlideover>
+                </div>
+                <UButton class="bg-transparent active:bg-gray-200">
+                  <UIcon name="i-lucide-share" class="text-gray-700 w-5 h-5" />
+                </UButton>
+              </div>
+            </div>
+          </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted, computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { useFirebaseAuth } from '@/composables/useFirebaseAuth'
+import { doc, getDoc } from 'firebase/firestore'
+import { db } from '@/composables/usefirebase'
+import { useNotifications } from '@/composables/useNotifications'
+import { usePosts } from '@/composables/usePosts'
+
+const { user } = useFirebaseAuth()
+const router = useRouter()
+const route = useRoute()
+const { posts, fetchUserPosts, incrementLikes, addCommentToPost, subscribeToComments, deletePost, updatePost, deleteComment, updateComment, followUser, unfollowUser } = usePosts()
+const { createNotification } = useNotifications()
+
+const userId = route.params.id as string
+
+const profileUser = ref ({
+  uid: '',
+  displayName: '',
+  photoURL: '',
+  bio: '',
+  followers: [] as string[],
+})
+
+interface Comment {
+    userId: string
+    id: string
+    name: string
+    avatar: string
+    createdAt: Date
+    text: string
+  }
+
+const isOwnProfile = computed(() => user.value?.uid === profileUser.value.uid )
+
+const isFollowing = computed(() => profileUser.value.followers.includes(user.value?.uid || ''))
+
+const followersCount = computed(() => profileUser.value.followers.length)
+
+const fectchProfile = async () => {
+  const docRef = doc(db, 'users', userId)
+  const docSnap = await getDoc(docRef)
+  if (docSnap.exists()) {
+    const data = docSnap.data()
+    profileUser.value = {
+      uid: docSnap.id,
+      displayName: data.displayName || '',
+      photoURL: data.photoURL || '',
+      bio: data.bio || '',
+      followers: data.followers || [],
+    }
+  } else {
+    console.log('profile not found')
+  }
+}
+
+const editProfile = () => router.push(`/profile/${user.value?.uid}`)
+const sendMessage = () => router.push(`/messages/${user.value?.uid}`)
+
+const toggleFollow = async () => {
+  const currentUserId = user.value?.uid;
+  if (!currentUserId) return;
+  if (isFollowing.value) {
+    await unfollowUser(userId, currentUserId);
+    profileUser.value.followers = profileUser.value.followers.filter(uid => uid !== currentUserId);
+  } else {
+    await followUser(
+      userId,
+      currentUserId,
+      user.value?.displayName || '',
+      user.value?.photoURL || ''
+    );
+    profileUser.value.followers.push(currentUserId);
+    
+    await createNotification(userId, 'follow', {
+      fromUserId: currentUserId,
+      fromUserName: user.value?.displayName || '',
+      fromUserAvatar: user.value?.photoURL || ''
+    });
+  }
+}
+
+const goBack = () => router.back()
+
+onMounted(async () => {
+  await fectchProfile();
+  if (route.params.id && user.value?.uid) {
+    fetchUserPosts(route.params.id as string, user.value?.uid);
+  }
+});
+
+watch( () => [route.params.id, user.value?.uid],
+ ([profileId, currentUserId], [oldProfileId, oldCurrentUserId]) => {
+    if (profileId && currentUserId && (profileId !== oldProfileId || currentUserId !== oldCurrentUserId)) {
+      fetchUserPosts(profileId as string, currentUserId as string);
+    }
+  },
+  { immediate: false }
+)
+
+const formatPostTime = (date: Date) => {
+  const now = new Date()
+  const diff = Math.floor((now.getTime() - date.getTime()) / 1000)
+  if (diff < 5) return 'Just now'
+  if (diff < 60) return `${diff} seconds ago`
+  if (diff < 120) return '1 minute ago'
+  if (diff < 3600) return `${Math.floor(diff / 60)} minutes ago`
+  if (diff < 7200) return '1 hour ago'
+  if (diff < 86400) return `${Math.floor(diff / 3600)} hours ago`
+  if (diff < 172800) return '1 day ago'
+  if (diff < 604800) return `${Math.floor(diff / 86400)} days ago`
+  return date.toLocaleDateString()
+}
+
+const toggleLike = async (post: Post) => {
+  if (!user.value?.uid) return;
+  const incrementValue = post.liked ? -1 : 1;
+  post.liked = !post.liked;
+  post.likes += incrementValue;
+  await incrementLikes(
+    post.id,
+    incrementValue,
+    user.value.uid,
+    post.userId,
+    user.value.displayName || '',
+    user.value.photoURL || ''
+  );
+}
+
+const activePost = ref<string | null>(null)
+
+const addComment = async (post: Post) => {
+  if (!post.newComment?.trim()) return;
+  await addCommentToPost(
+    post.id,
+    user.value?.uid || '',
+    user.value?.displayName || '',
+    user.value?.photoURL || '',
+    post.newComment,
+    post.userId
+  );
+  post.newComment = '';
+}
+
+const openComments = async (post: Post) => {
+    activePost.value = post.id
+    subscribeToComments(post.id, (comments) => {
+    post.comments = comments
+  })
+  }
+
+  const editingPost = ref<Post | null>(null)
+  const editedContent = ref('')
+
+  const handleEdit = (post: Post) => {
+    editingPost.value = post
+    editedContent.value = post.content
+}
+
+  const handleDelete = async (post: Post) => {
+  if (!profileUser.value) return;
+
+  if (post.userId !== profileUser.value?.uid) return;
+
+  await deletePost(post.id);
+};
+
+const saveEdit = async () => {
+  if (!editingPost.value) return
+  if (!editedContent.value.trim()) return
+  if (!user.value) return
+
+  await updatePost(editingPost.value.id, editedContent.value)
+  editingPost.value = null
+  editedContent.value = ''
+  cancelEdit()
+};
+
+const cancelEdit = () => {
+  editingPost.value = null
+  editedContent.value = ''
+}
+
+const editingCommentId = ref<string | null>(null)
+const editedCommentText = ref('')
+
+const startEditComment = (comment: Comment) => {
+  editingCommentId.value = comment.id
+  editedCommentText.value = comment.text
+}
+
+const cancelCommentEdit = () => {
+  editingCommentId.value = null
+  editedCommentText.value = ''
+}
+
+const saveCommentEdit = async (postId: string, commentId: string) => {
+  if (!editedCommentText.value.trim()) return
+
+  await updateComment(postId, commentId, editedCommentText.value)
+
+  editingCommentId.value = null
+  editedCommentText.value = ''
+}
+
+const handleDeleteComment = async (postId: string, commentId: string) => {
+  if (!confirm("Are you sure you want to delete this comment?")) return
+
+  await deleteComment(postId, commentId)
+}
+</script>
