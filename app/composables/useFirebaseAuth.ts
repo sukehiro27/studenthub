@@ -1,5 +1,7 @@
 import { getAuth, onAuthStateChanged, type Auth, type User, signOut } from 'firebase/auth'
 import { ref } from 'vue'
+import { doc, getDoc, setDoc } from 'firebase/firestore'
+import { db } from './usefirebase'
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 
 const firebaseConfig = {
@@ -22,8 +24,25 @@ export function useFirebaseAuth() {
   if (!app) app = initializeApp(firebaseConfig)
   if (!auth) auth = getAuth(app)
 
-  onAuthStateChanged(auth, (firebaseUser) => {
+  onAuthStateChanged(auth, async (firebaseUser) => {
     user.value = firebaseUser
+
+    if (firebaseUser) {
+      const userRef = doc(db, "users", firebaseUser.uid)
+      const snap = await getDoc(userRef)
+      if (!snap.exists()) {
+          const displayName = user.value?.displayName || "";
+          await setDoc(userRef, {
+            displayName,
+            displayName_lowercase: displayName.toLowerCase(),
+            photoURL: user.value?.photoURL || "",
+            bio: "",
+            followers: []
+          })
+        console.log("New user document created in Firestore ✅")
+      }
+    }
+
   })
 
   const logout = async () => {
