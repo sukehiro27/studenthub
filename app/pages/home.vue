@@ -7,25 +7,21 @@
             <NuxtLink to="/home">
               <h1 class="text-2xl text-center font-bold dark:text-white">StudentHub</h1>
             </NuxtLink>
+
             <UButton class="absolute top-4 right-4 bg-transparent active:bg-white/20" @click="openSearch = true">
               <UIcon name="i-lucide-search" class="text-gray-700 dark:text-white w-6 h-6" />
             </UButton>
+
             <div v-if="openSearch" class="backdrop-blur-sm pointer-events-auto transition-opacity duration-300 fixed inset-0 bg-white dark:bg-gray-900 bg-opacity-50 z-40">
               <div class="relative w-full h-16 bg-white dark:bg-gray-900 shadow-sm">
                 <UButton class="absolute top-4.5 left-0 bg-transparent active:bg-gray-200" @click="openSearch = false">
                   <UIcon name="i-lucide-arrow-left" class="text-gray-700 dark:text-white w-6 h-6" />
                 </UButton>
+
                 <div class="absolute top-0 left-6 p-4" @click.stop>
-                  <UInput
-                    v-model="searchTerm"
-                    placeholder="Search Student"
-                    style="border-radius: 20px;"
-                    class="w-90"
-                    color="secondary"
-                    size="xl"
-                    @keyup.enter="doSearch"
-                  />
+                  <UInput v-model="searchTerm" placeholder="Search Student" style="border-radius: 20px;" class="w-90" color="secondary" size="xl" @keyup.enter="doSearch" />
                 </div>
+                
               </div>
               <div class="relative">
                 <p class="p-4 text-gray-400 dark:text-white">Search Results</p>
@@ -38,10 +34,12 @@
                 </div>
               </div>
             </div>
+
             <USlideover side="left" :open="open" @close="open = false">
               <UButton class="absolute top-4 left-4 bg-transparent active:bg-white/20" @click="open = true">
                 <UIcon name="i-lucide-send" class="text-gray-700 dark:text-white w-6 h-6" />
               </UButton>
+
               <template #header>
                 <div>
                   <h2 class="p-2 text-xl font-bold dark:text-white">Create New Post</h2>
@@ -50,12 +48,14 @@
                   </UButton>
                 </div>
               </template>
+
               <template #body>
                 <placeholder class="w-full h-screen bg-gray-200 rounded-md animate-pulse mb-4" />
                 <div class="flex items-center gap-3 p-0 pb-2">
                   <UAvatar :alt="userName" :src="user?.photoURL || ''" class="w-9 h-9" size="xl" />
                   <p class="text-gray-700 dark:text-white">{{ userName }}</p>
                 </div>
+
                 <div>
                   <UTextarea v-model="newPost" placeholder="Share your thoughts with the community!" :rows="12" class="w-full" color="secondary" />
                   <UButton class="w-full mt-4 h-10 rounded-full shadow-lg flex justify-center text-lg font-semibold bg-blue-500 text-white active:bg-blue-600 disabled:bg-gray-300 disabled:text-gray-500" :disabled="!newPost.trim()" @click="handleCreatePost">Post</UButton>
@@ -64,24 +64,24 @@
                 </div>
               </template>
             </USlideover>
+
           </div>
         </header>
 
         <div>
-          <UContainer>
-            <div>
-              <p class="text-lg font-semibold p-2">Friends</p>
+            <div class="p-4">
+              <p class="text-lg font-semibold p-2">Friends ─┐</p>
               <div v-if="friendsLoading" class="p-4 text-gray-400">Loading...</div>
                 <div v-else-if="friendsError" class="p-4 text-red-500">{{ friendsError }}</div>
                 <div v-else-if="friends.length === 0" class="p-4 text-gray-400">No friends yet.</div>
                 <div v-else class="flex pb-5 gap-5 overflow-x-auto flex-nowrap scrollbar-hide">
                 <div v-for="friend in friends" :key="friend.uid" class="cursor-pointer flex flex-col" @click="goToProfile(friend.uid)">
-                    <UAvatar :alt="friend.name" :src="friend.avatar" :chip="{ inset: true }" class="w-20 h-20 shrink-0" size="3xl" />
-                  <span class="text-center text-sm font-semibold mt-1 text-gray-700 dark:text-white truncate w-full">{{ friend.name }}</span>
+                    <UAvatar :alt="friend.name" :src="friend.avatar" :chip="{ inset: true }" class="w-18 h-18 shrink-0" size="3xl" />
+                  <span class="text-center text-sm font-semibold mt-1 text-gray-700 dark:text-white truncate w-20">{{ friend.name }}</span>
                 </div>
               </div>
             </div>
-          </UContainer>
+          
           <USeparator type="solid" />
 
           <div class="bg-white dark:bg-gray-900 rounded-lg shadow-md mb-4">
@@ -91,7 +91,7 @@
             </div>
           </div>
 
-          <div v-for="post in posts" :key="post.id" class="bg-white dark:bg-gray-900 rounded-lg shadow-md mb-4">
+          <div v-for="post in sortedPosts" :key="post.id" class="bg-white dark:bg-gray-900 rounded-lg shadow-md mb-4">
             <div class="flex items-center gap-3 p-4">
               <UAvatar class="w-12 h-12" size="2xl" :alt="post.name" :src="post.avatar" />
               <div class="flex-1">
@@ -101,7 +101,7 @@
 
               <div>
                 <UPopover>
-                  <UButton icon="i-lucide-more-vertical" class="bg-transparent text-gray-700" />
+                  <UButton icon="i-lucide-more-horizontal" class="bg-transparent text-gray-700" />
 
                   <template #content>
                     <div v-if="post.userId === user?.uid" class="flex flex-col gap-2 p-2">
@@ -111,24 +111,26 @@
                   </template>
                 </UPopover>
               </div>
-
             </div>
+
             <div class="p-2">
-              <p v-if="editingPost?.id !== post.id" class="text-gray-700 dark:text-white mb-2 mx-3">{{ post.content }}</p>
-
-              <div v-else class="flex flex-col gap 2">
-                <UTextarea v-model="editedContent" :rows="3" color="secondary" />
-                
-                <div class="flex gap-2">
-                  <UButton color="secondary" size="sm" @click="saveEdit">Save</UButton>
-                  <UButton color="error" size="sm" @click="cancelEdit">Cancel</UButton>
-                </div>
+              <div v-if="editingPost?.id !== post.id">
+                <p class="text-gray-700 dark:text-white mb-2 mx-3" @click="router.push(`/post/${post.id}`)">{{ post.content }}</p>
               </div>
-
+                <div v-else class="flex flex-col gap 2">
+                  <UTextarea v-model="editedContent" :rows="3" color="secondary" />
+                  
+                  <div class="flex gap-2">
+                    <UButton color="secondary" size="sm" @click="saveEdit">Save</UButton>
+                    <UButton color="error" size="sm" @click="cancelEdit">Cancel</UButton>
+                  </div>
+                </div>
+                
               <div class="flex items-center gap-0">
                 <UButton class="bg-transparent active:bg-gray-200 flex items-center gap-1" @click="toggleLike(post)">
                   <UIcon name="i-lucide-heart" class="w-5 h-5" :class="post.liked ? 'text-red-500 fill-red-500' : 'text-gray-700 dark:text-white'" /><span class="text-gray-700 dark:text-white">{{ post.likes }}</span>
                 </UButton>
+
                 <div>
                   <USlideover side="bottom" :open="activePost === post.id" @close="activePost = null">
                     <UButton class="bg-transparent active:bg-gray-200" @click="openComments(post)">
@@ -153,6 +155,7 @@
                       <div class="h-80">
                         <div v-for="comment in post.comments" :key="comment.id" class="flex items-start gap-3 p-4 border-0">
                           <UAvatar class="w-8 h-8" size="xl" :alt="comment.name" :src="comment.avatar" />
+
                           <div class="flex-1">
                             <div v-if="editingCommentId !== comment.id">
                               <p class="text-sm font-semibold text-gray-600">{{ comment.name }} <span class="text-xs text-gray-400">. {{ formatPostTime(comment.createdAt) }}</span></p>
@@ -183,8 +186,9 @@
                         </div>
 
 
-                        <div class="flex items-center gap-3 p-4 border-t-0 fixed bottom-0 left-0 w-full bg-white">
+                        <div class="flex items-center gap-3 p-4 border-t-0 fixed overflow-y-auto bottom-0 left-0 w-full bg-white">
                             <UInput v-model="post.newComment" placeholder="Add a comment..." color="secondary" size="xl" style="border-radius: 20px;" class="w-full" @keyup.enter="addComment(post)" />
+
                           <UButton class="bg-transparent active:bg-gray-200" @click="addComment(post)">
                             <UIcon name="i-lucide-send" class="text-gray-700 w-6 h-6" />
                           </UButton>
@@ -193,6 +197,7 @@
                     </template>
                   </USlideover>
                 </div>
+                
                 <UButton class="bg-transparent active:bg-gray-200">
                   <UIcon name="i-lucide-share" class="text-gray-700 w-5 h-5" />
                 </UButton>
@@ -205,13 +210,14 @@
               <div class="container mx-auto">
                 <div class="flex justify-around items-center absolute bottom-2 left-0 w-full">
                   <UButton to="/home" icon="i-lucide-home" :active="true" class="p-2 text-gray-700 bg-transparent active:bg-gray-200" />
-                  <UButton icon="i-lucide-message-square" class="p-2 text-gray-700 bg-transparent active:bg-gray-200" />
+                  <UButton icon="i-lucide-message-circle" class="p-2 text-gray-700 bg-transparent active:bg-gray-200" />
+
                     <div>
                         <NotificationPanel />
                     </div>
                   <div>
                     <USlideover side="right" :open="menu" @close="menu = false">
-                      <UButton icon="i-lucide-user" class="p-2 text-gray-700 bg-transparent active:bg-gray-200" @click="menu = true" />
+                      <UButton icon="i-lucide-user-round" class="p-2 text-gray-700 bg-transparent active:bg-gray-200" @click="menu = true" />
                       <template #header>
                         <div class="flex items-center justify-center py-2">
                           <h2 class="text-xl font-bold text-center">User Menu</h2>
@@ -256,6 +262,7 @@
   import { usePosts } from '@/composables/usePosts'
   import { useFriends } from '@/composables/useFriends'
   import { useNotifications } from '@/composables/useNotifications'
+  import { useFollowersWithFollowBack } from '@/composables/useFollowersWithFollowBack'
 
   const open = ref(false)
   const openSearch = ref(false)
@@ -263,7 +270,8 @@
   const menu = ref(false)
   const userName = computed(()=> user.value?.displayName || '')
   const { createNotification } = useNotifications()
-
+  const { followingList, fetchFollowing } = useFollowersWithFollowBack()
+  
   interface Comment {
     userId: string
     id: string
@@ -294,6 +302,7 @@
   }
   onMounted(() => {
     fetchFriends()
+    fetchFollowing()
   })
 
   const handleCreatePost = async () => {
@@ -357,7 +366,7 @@
   const addComment = async (post: Post) => {
     if (!post.newComment?.trim()) return;
 
-    await addCommentToPost(
+    const commentId = await addCommentToPost(
       post.id,
       user.value?.uid || '',
       user.value?.displayName || '',
@@ -365,13 +374,14 @@
       post.newComment
     );
 
-    post.newComment = '';
+    post.newComment = ''; 
 
     await createNotification(post.userId, 'comment', {
       fromUserId: user.value?.uid || '',
       fromUserName: user.value?.displayName || '',
       fromUserAvatar: user.value?.photoURL || '',
       postId: post.id,
+      commentId: commentId,
       content: post.newComment
     })
   }
@@ -393,7 +403,7 @@
     return date.toLocaleDateString()
   }
 
-  const { posts, fetchPosts, createPost, incrementLikes, addCommentToPost, subscribeToComments, deletePost, updatePost } = usePosts()
+  const { posts, fetchPosts, createPost, incrementLikes, addCommentToPost, subscribeToComments, deletePost, updatePost, deleteComment, updateComment} = usePosts()
 
   onMounted(async () => {
     if (user.value?.uid) {
@@ -448,8 +458,6 @@ const cancelEdit = () => {
 const editingCommentId = ref<string | null>(null)
 const editedCommentText = ref('')
 
-const { deleteComment, updateComment } = usePosts()
-
 const startEditComment = (comment: Comment) => {
   editingCommentId.value = comment.id
   editedCommentText.value = comment.text
@@ -481,5 +489,21 @@ const handleDeleteComment = async (postId: string, commentId: string) => {
     if (searchTerm.value.trim()) searchUsers(searchTerm.value.trim())
   }
 
-  
+const sortedPosts = computed(() => {
+
+ const friendsPosts = posts.value
+ .filter(p => followingList.value.includes(p.userId))
+ .sort((a,b)=>
+  b.createdAt.getTime() - a.createdAt.getTime()
+ )
+
+ const otherPosts = posts.value
+ .filter(p => !followingList.value.includes(p.userId))
+ .sort((a,b)=>
+  b.createdAt.getTime() - a.createdAt.getTime()
+ )
+
+ return [...friendsPosts,...otherPosts]
+
+})
 </script>

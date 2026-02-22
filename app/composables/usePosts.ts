@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import { db } from './usefirebase';
-import { collection, getDocs, addDoc, orderBy, query, serverTimestamp, doc, updateDoc, increment, arrayUnion, arrayRemove, deleteDoc, onSnapshot, where} from "firebase/firestore";
+import { collection, setDoc, getDocs, getDoc, addDoc, orderBy, query, serverTimestamp, doc, updateDoc, increment, arrayUnion, arrayRemove, deleteDoc, onSnapshot, where} from "firebase/firestore";
 import { useNotifications } from '@/composables/useNotifications';
 
 export interface Comment {
@@ -156,15 +156,18 @@ export function usePosts() {
     text: string,
     postOwnerId?: string
   ) => {
-    const commentsRef = collection(db, "posts", postId, "comments");
-    await addDoc(commentsRef, {
-      userId,
-      name,
-      avatar,
-      text,
-      createdAt: serverTimestamp(),
-    });
-    // Send comment notification
+    const commentRef = doc(
+    collection(db, 'posts', postId, 'comments')
+  )
+
+  await setDoc(commentRef, {
+    userId,
+    name,
+    avatar,
+    text,
+    createdAt: new Date()
+  });
+    
     if (postOwnerId && userId !== postOwnerId) {
       const { createNotification } = useNotifications();
       await createNotification(postOwnerId, 'comment', {
@@ -175,6 +178,7 @@ export function usePosts() {
         content: text
       });
     }
+    return commentRef.id
   };
 
 const deletePost = async (postId: string) => {
@@ -197,30 +201,24 @@ const updateComment = async (postId: string, commentId: string, newText: string)
   });
 };
 
-  const followUser = async (targetUserId: string, currentUserId: string, currentUserName?: string, currentUserAvatar?: string) => {
-    const userDoc = doc(db, 'users', targetUserId);
-    await updateDoc(userDoc, {
-      followers: arrayUnion(currentUserId)
-    });
+const getPost = async (id: string) => {
+  const snap = await getDoc(doc(db, 'posts', id))
+  if (!snap.exists()) return null
 
-    try {
-      const { createNotification } = useNotifications();
-      await createNotification(targetUserId, 'follow', {
-        fromUserId: currentUserId,
-        fromUserName: currentUserName || '',
-        fromUserAvatar: currentUserAvatar || ''
-      });
-    } catch (e) {
-      console.error('Failed to create follow notification:', e);
-    }
-  };
+  const data = snap.data()
 
-  const unfollowUser = async (targetUserId: string, currentUserId: string) => {
-    const userDoc = doc(db, 'users', targetUserId);
-    await updateDoc(userDoc, {
-      followers: arrayRemove(currentUserId)
-    });
-  };
+  return {
+    id: snap.id,
+    userId: data.userId,
+    name: data.name,
+    avatar: data.avatar,
+    content: data.content,
+    likes: data.likes || 0,
+    liked: false,
+    comments: data.comments || [],
+    createdAt: data.createdAt?.toDate?.() || new Date()
+  }
+}
 
   return {
     posts,
@@ -234,7 +232,6 @@ const updateComment = async (postId: string, commentId: string, newText: string)
     deleteComment,
     updateComment,
     subscribeToComments,
-    followUser,
-    unfollowUser
+    getPost
   };
 }

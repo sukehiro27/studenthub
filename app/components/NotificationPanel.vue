@@ -8,7 +8,7 @@
         </span>
       </UButton>
       <template #header>
-        <div class="">
+        <div>
           <h2 class="text-xl font-bold">Notifications</h2>
           <UButton icon="i-lucide-x" class="absolute top-4 right-4 text-gray-700" variant="ghost" @click="isOpen = false" />
         </div>
@@ -20,7 +20,7 @@
             No notifications yet.
           </div>
           
-          <div v-for="notification in notifications" :key="notification.id" class="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer" :class="{ 'bg-blue-50': !notification.read }" @click="markAsRead(notification.id)">
+          <div v-for="notification in notifications" :key="notification.id" class="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer" :class="{ 'bg-blue-50': !notification.read }" @click="handleNotificationClick(notification)">
             <UAvatar :src="notification.fromUserAvatar || ''" :alt="notification.fromUserName || ''" size="md" />
             <div class="flex-1">
               <p class="text-sm text-gray-800">
@@ -29,6 +29,11 @@
               </p>
               <p v-if="notification.content" class="text-sm text-gray-600 mt-1 line-clamp-2">"{{ notification.content }}"</p>
               <p class="text-xs text-gray-500 mt-1">{{ formatTime(notification.createdAt) }}</p>
+
+              <div v-if="notification.type === 'follow'" class="mt-2">
+                <UButton v-if="!followingList.includes(notification.fromUserId)" size="xs" color="secondary" @click="handleFollowBack(notification)">Follow Back</UButton>
+                <span v-else class="text-gray-400 text-xs font-medium">Following</span>
+              </div>
             </div>
             <div v-if="!notification.read" class="w-2 h-2 bg-blue-500 rounded-full mt-2 shrink-0" />
           </div>
@@ -39,29 +44,24 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useNotifications } from '@/composables/useNotifications'
 import { useFirebaseAuth } from '@/composables/useFirebaseAuth'
+import {  useFollowersWithFollowBack } from '@/composables/useFollowersWithFollowBack'
+import { useRouter } from 'vue-router'
 
 const isOpen = ref(false)
 
 const { user } = useFirebaseAuth()
 const { notifications, unreadCount, startListener, markAsRead } = useNotifications()
+const { followBack, fetchFollowing, followingList } = useFollowersWithFollowBack()
+const router = useRouter();
 
 onMounted(() => {
   if (user.value?.uid) {
     startListener()
+    fetchFollowing()
   }
-})
-
-watch(user, (u) => {
-  if (u?.uid) {
-    startListener()
-  }
-})
-
-watch(notifications, (n) => {
-  console.log('Notifications updated:', n)
 })
 
 const getNotificationText = (type: string) => {
@@ -86,5 +86,34 @@ const formatTime = (date: Date) => {
   if (diff < 604800) return `${Math.floor(diff / 86400)} days ago`
 
   return date.toLocaleDateString()
+}
+
+const handleFollowBack = async (notification: AppNotification) => {
+  if (!notification.fromUserId || !user.value?.uid) return
+
+  await followBack(notification.fromUserId)
+  await markAsRead(notification.id)
+  await fetchFollowing()
+}
+
+const handleNotificationClick = async (notification: AppNotification) => {
+  if (!notification) return
+
+  await markAsRead(notification.id)
+
+  if (
+  (notification.type === 'like') &&
+  notification.postId
+) {
+  router.push(`/post/${notification.postId}`)
+} 
+
+else if (notification.type === 'comment' && notification.postId && notification.commentId) {
+  router.push(`/post/${notification.postId}?comment=${notification.commentId}`)
+}
+
+else if (notification.type === 'follow' && notification.fromUserId) {
+  router.push(`/profile/${notification.fromUserId}`)
+}
 }
 </script>

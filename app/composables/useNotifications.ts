@@ -9,11 +9,13 @@ export interface AppNotification {
   fromUserId: string
   fromUserName: string
   fromUserAvatar?: string
-  type: 'like' | 'comment' | 'follow'
+  type: 'like' | 'comment' | 'follow' | 'commentId'
   postId?: string
   content?: string
+  commentId?: string
   read: boolean
   createdAt: Date
+  followedBack?: boolean
 }
 
 export function useNotifications() {
@@ -23,25 +25,29 @@ export function useNotifications() {
   let unsubscribe: (() => void) | null = null
 
   const startListener = () => {
-    if (!user.value?.uid) return
+  if (!user.value?.uid) return
 
-    const q = query(
-      collection(db, 'notifications'),
-      where('toUserId', '==', user.value.uid),
-      orderBy('createdAt', 'desc')
-    )
+  if (unsubscribe) {
+    unsubscribe()
+    unsubscribe = null
+  }
 
-    unsubscribe = onSnapshot(q, (snapshot) => {
-      notifications.value = snapshot.docs.map(docSnap => {
-        const data = docSnap.data()
+  const q = query(
+    collection(db, 'notifications'),
+    where('toUserId', '==', user.value.uid),
+    orderBy('createdAt', 'desc')
+  )
 
-        return {
-          id: docSnap.id,
-          ...data,
-          createdAt: data.createdAt?.toDate(),
-        } as AppNotification
-      })
+  unsubscribe = onSnapshot(q, (snapshot) => {
+    notifications.value = snapshot.docs.map(docSnap => {
+      const data = docSnap.data()
+      return {
+        id: docSnap.id,
+        ...data,
+        createdAt: data.createdAt?.toDate(),
+      } as AppNotification
     })
+  })
   }
 
   const stopListener = () => {
@@ -67,6 +73,7 @@ export function useNotifications() {
       fromUserAvatar?: string
       postId?: string
       content?: string
+      commentId?: string
     }
   ) => {
     if (toUserId === data.fromUserId) return
@@ -77,6 +84,7 @@ export function useNotifications() {
       fromUserName: data.fromUserName,
       fromUserAvatar: data.fromUserAvatar || '',
       type,
+      commentId: data.commentId || null,
       postId: data.postId || null,
       content: data.content || null,
       read: false,

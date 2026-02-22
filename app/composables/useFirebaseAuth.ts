@@ -37,7 +37,8 @@ export function useFirebaseAuth() {
             displayName_lowercase: displayName.toLowerCase(),
             photoURL: user.value?.photoURL || "",
             bio: "",
-            followers: []
+            followers: [],
+            following: []
           })
         console.log("New user document created in Firestore ✅")
       }

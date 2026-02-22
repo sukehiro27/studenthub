@@ -19,7 +19,7 @@
         <UButton v-if="isOwnProfile" class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" @click="editProfile()">Edit Profile</UButton>
 
         <template v-else>
-          <UButton class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : 'Follow' }}</UButton>
+          <UButton class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" :disable="isFollowing" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : 'Follow' }}</UButton>
           <UButton class="w-full bg-gray-300 text-lg flex justify-center font-semibold rounded-full" @click="sendMessage()">Message</UButton>
         </template>
       </div>
@@ -153,13 +153,15 @@ import { useFirebaseAuth } from '@/composables/useFirebaseAuth'
 import { doc, getDoc } from 'firebase/firestore'
 import { db } from '@/composables/usefirebase'
 import { useNotifications } from '@/composables/useNotifications'
+import { useFollowersWithFollowBack } from '@/composables/useFollowersWithFollowBack'
 import { usePosts } from '@/composables/usePosts'
 
 const { user } = useFirebaseAuth()
 const router = useRouter()
 const route = useRoute()
-const { posts, fetchUserPosts, incrementLikes, addCommentToPost, subscribeToComments, deletePost, updatePost, deleteComment, updateComment, followUser, unfollowUser } = usePosts()
+const { posts, fetchUserPosts, incrementLikes, addCommentToPost, subscribeToComments, deletePost, updatePost, deleteComment, updateComment } = usePosts()
 const { createNotification } = useNotifications()
+const { followUser, unfollowUser } = useFollowersWithFollowBack()
 
 const userId = route.params.id as string
 
@@ -216,8 +218,6 @@ const toggleFollow = async () => {
     await followUser(
       userId,
       currentUserId,
-      user.value?.displayName || '',
-      user.value?.photoURL || ''
     );
     profileUser.value.followers.push(currentUserId);
     
