@@ -86,17 +86,17 @@
 
           <div class="bg-white dark:bg-gray-900 rounded-lg shadow-md mb-4">
             <div class="flex items-center gap-3 p-4">
-              <UAvatar class="w-12 h-12" size="2xl" :alt="userName" :src="user?.photoURL || ''" />
+              <UAvatar class="w-12 h-12" size="2xl" :alt="userName" :src="user?.photoURL || ''" @click="router.push(`/profile/${user?.uid}`)" />
               <UButton class="w-full text-left text-gray-400 active:bg-white bg-white dark:bg-gray-900" @click="open = true">Share your knowledge...</UButton>
             </div>
           </div>
 
           <div v-for="post in sortedPosts" :key="post.id" class="bg-white dark:bg-gray-900 rounded-lg shadow-md mb-4">
             <div class="flex items-center gap-3 p-4">
-              <UAvatar class="w-12 h-12" size="2xl" :alt="post.name" :src="post.avatar" />
+              <UAvatar class="w-12 h-12" size="2xl" :alt="post.name" :src="post.avatar" @click="goToProfile(post.userId)" />
               <div class="flex-1">
-                <p class="text-md font-semibold text-gray-600 dark:text-white">{{ post.name }}</p>
-                <p class="text-sm text-gray-400">{{ formatPostTime(post.createdAt) }}</p>
+                <p class="text-md font-semibold text-gray-600 dark:text-white" @click="goToProfile(post.userId)">{{ post.name }}</p>
+                <p class="text-sm text-gray-400">{{ formatPostTime(post.createdAt) }} • {{ post.privacy }}</p>
               </div>
 
               <div>
@@ -105,8 +105,8 @@
 
                   <template #content>
                     <div v-if="post.userId === user?.uid" class="flex flex-col gap-2 p-2">
-                      <UButton class="bg-transparent text-blue-600 hover:bg-blue-50 justify-start" icon="i-lucide-edit" @click="handleEdit(post)">Edit</UButton>
-                      <UButton class="bg-transparent text-red-600 hover:bg-red-50 justify-start" icon="i-lucide-trash" @click="handleDelete(post)">Delete</UButton>
+                      <UButton class="bg-transparent text-blue-600 hover:bg-blue-50 active:bg-gray-200 justify-start" icon="i-lucide-edit" @click="handleEdit(post)">Edit</UButton>
+                      <UButton class="bg-transparent text-red-600 hover:bg-red-50 active:bg-gray-200 justify-start" icon="i-lucide-trash" @click="handleDelete(post)">Delete</UButton>
                     </div>
                   </template>
                 </UPopover>
@@ -121,8 +121,8 @@
                   <UTextarea v-model="editedContent" :rows="3" color="secondary" />
                   
                   <div class="flex gap-2">
-                    <UButton color="secondary" size="sm" @click="saveEdit">Save</UButton>
-                    <UButton color="error" size="sm" @click="cancelEdit">Cancel</UButton>
+                    <UButton class='text-blue-500 bg-transparent active:bg-gray-200' size="lg" @click="saveEdit">Save</UButton>
+                    <UButton class='text-red-500 bg-transparent active:bg-gray-200' size="lg" @click="cancelEdit">Cancel</UButton>
                   </div>
                 </div>
                 
@@ -263,6 +263,8 @@
   import { useFriends } from '@/composables/useFriends'
   import { useNotifications } from '@/composables/useNotifications'
   import { useFollowersWithFollowBack } from '@/composables/useFollowersWithFollowBack'
+  import { db } from '@/composables/usefirebase'
+  import { doc, getDoc } from 'firebase/firestore'
 
   const open = ref(false)
   const openSearch = ref(false)
@@ -271,6 +273,7 @@
   const userName = computed(()=> user.value?.displayName || '')
   const { createNotification } = useNotifications()
   const { followingList, fetchFollowing } = useFollowersWithFollowBack()
+  const privacy = ref('public')
   
   interface Comment {
     userId: string
@@ -292,6 +295,7 @@
     comments?: Comment[]
     newComment?: string
     createdAt: Date
+    privacy?: string
   }
 
   const { friends, loading: friendsLoading, error: friendsError, fetchFriends } = useFriends(true)
@@ -308,7 +312,13 @@
   const handleCreatePost = async () => {
     if (!newPost.value.trim()) return;
 
-    await createPost(user.value?.uid || '', user.value?.displayName || '', user.value?.photoURL || '', newPost.value);
+    await createPost(
+      user.value?.uid || '',
+      user.value?.displayName || '',
+      user.value?.photoURL || '',
+      newPost.value,
+      privacy.value
+    );
 
     newPost.value = '';
     open.value = false;
@@ -349,6 +359,8 @@
   watch(user, async (newUser) => {
     if (newUser?.uid) {
       await fetchPosts(newUser.uid)
+
+      await loadPrivacy()
     }
   }, { immediate: true })
 
@@ -358,6 +370,7 @@
       router.replace('/')
     }
   }, { immediate: true })
+
 
  const handleLogout = async () => {
     await logout()
@@ -406,8 +419,10 @@
   const { posts, fetchPosts, createPost, incrementLikes, addCommentToPost, subscribeToComments, deletePost, updatePost, deleteComment, updateComment} = usePosts()
 
   onMounted(async () => {
+    fetchFriends()
     if (user.value?.uid) {
-      await fetchPosts(user.value.uid);
+      await fetchFollowing()
+      await fetchPosts(user.value.uid)
     } else {
     await fetchPosts("");
     }
@@ -491,19 +506,43 @@ const handleDeleteComment = async (postId: string, commentId: string) => {
 
 const sortedPosts = computed(() => {
 
- const friendsPosts = posts.value
- .filter(p => followingList.value.includes(p.userId))
- .sort((a,b)=>
-  b.createdAt.getTime() - a.createdAt.getTime()
- )
+  return posts.value.filter(post => {
 
- const otherPosts = posts.value
- .filter(p => !followingList.value.includes(p.userId))
- .sort((a,b)=>
-  b.createdAt.getTime() - a.createdAt.getTime()
- )
+    if (post.privacy === 'public') return true
 
- return [...friendsPosts,...otherPosts]
+    if (post.privacy === 'friends'){
+      return followingList.value.includes(post.userId)
+    }
 
+    if (post.privacy === 'private'){
+      return post.userId === user.value?.uid
+    }
+
+    return false
+  }).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
 })
+
+watch(followingList, async () => {
+  if(user.value?.uid){
+    await fetchPosts(user.value.uid)
+  }
+})
+
+const loadPrivacy = async () => {
+  if (!user.value?.uid) return
+
+  const snap = await getDoc(
+    doc(db,'users',user.value.uid)
+  )
+
+  if(snap.exists()){
+
+    const data = snap.data()
+
+    privacy.value = data.postVisibility || 'public'
+
+    console.log("POST PRIVACY:",privacy.value)
+
+  }
+}
 </script>

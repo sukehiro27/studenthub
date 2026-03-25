@@ -1,4 +1,4 @@
-import { getAuth, onAuthStateChanged, type Auth, type User, signOut } from 'firebase/auth'
+import { getAuth, onAuthStateChanged, type Auth, type User, signOut, updatePassword, updateEmail, EmailAuthProvider, reauthenticateWithCredential  } from 'firebase/auth'
 import { ref } from 'vue'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { db } from './usefirebase'
@@ -38,7 +38,7 @@ export function useFirebaseAuth() {
             photoURL: user.value?.photoURL || "",
             bio: "",
             followers: [],
-            following: []
+            following: [],
           })
         console.log("New user document created in Firestore ✅")
       }
@@ -52,10 +52,79 @@ export function useFirebaseAuth() {
     user.value = null
   }
 
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    if (!auth) return false
+    const user = auth.currentUser
+    if (!user) return false
+
+    try {
+      const credential = EmailAuthProvider.credential(user.email!, currentPassword)
+      await reauthenticateWithCredential(user, credential)
+      await updatePassword(user, newPassword) 
+      return true
+    } catch (error) {
+      console.log(error)
+      return false
+    }
+  }
+
+  const changeEmail = async (currentPassword: string, newEmail: string) => {
+    if (!auth) return false
+    const user = auth.currentUser
+    if (!user || !user.email) return false
+
+    try {
+      const credential = EmailAuthProvider.credential(user.email!, currentPassword)
+      await reauthenticateWithCredential(user, credential)
+      await updateEmail(user, newEmail) 
+      return true
+    }
+    catch (error) {
+      console.log(error)
+      return false
+    }
+  }
+
+  const savePrivacy = async (privacy: {
+    profileVisibility: string
+    postVisibility: string
+    commentPermission: string
+    messagePermission: string
+  }) => {
+    if (!auth) return false
+    const currentUser = auth.currentUser
+    if (!currentUser) return false
+    
+    try {
+      const userRef = doc(db, "users", currentUser.uid)
+      await setDoc(userRef, { privacy: privacy }, { merge: true })
+
+      return true
+    } catch (error) {
+      console.log(error)
+      return false
+    }
+  }
+
+  const loadPrivacy = async () => {
+    if(!auth) return
+    const currentUser = auth.currentUser
+    if(!currentUser) return null
+
+    const snap = await getDoc(doc(db, "users", currentUser.uid))
+    if(!snap.exists()) return null
+
+    return snap.data().privacy
+
+  } 
 
   return {
     auth: auth!,
     user,
-    logout
+    logout,
+    changePassword,
+    changeEmail,
+    savePrivacy,
+    loadPrivacy
   }
 }

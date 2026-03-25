@@ -63,7 +63,7 @@ import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth'
 import { useFirebaseAuth } from '~/composables/useFirebaseAuth'
 
 const schema = z.object({
-  firstname: z.string().min(1, 'Firstname is required'),
+    firstname: z.string().min(1, 'Firstname is required'),
     lastname: z.string().min(1, 'Lastname is required'),
     email: z.string().email('Invalid email'),
     password: z.string().min(8, 'Must be at least 8 characters'),

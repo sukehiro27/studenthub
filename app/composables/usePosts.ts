@@ -23,6 +23,7 @@ export interface Post {
   createdAt: Date;
   comments: Comment[];
   newComment?: string;
+  privacy?: string;
 }
 
 
@@ -53,6 +54,7 @@ export function usePosts() {
           createdAt: comment.createdAt ? comment.createdAt.toDate() : new Date(),
         })) : [],
         liked: data.likedBy?.includes(userId) || false,
+        privacy: data.privacy || 'public'
       } as Post;
     });
   };
@@ -79,7 +81,8 @@ export function usePosts() {
           likes: data.likes || 0,
           liked: data.likedBy?.includes(currentUserId) || false,
           createdAt: data.createdAt ? data.createdAt.toDate() : new Date(),
-          comments: []
+          comments: [],
+          privacy: data.privacy || 'public'
         } as Post;
       });
     });
@@ -109,7 +112,7 @@ export function usePosts() {
   });
 };
 
-  const createPost = async (userId: string, name: string, avatar: string, content: string) => {
+  const createPost = async (userId: string, name: string, avatar: string, content: string, privacy: 'public' | 'private' | 'friends') => {
     await addDoc(collection(db, "posts"), {
       userId,
       name,
@@ -117,6 +120,7 @@ export function usePosts() {
       content,
       likes: 0,
       likedBy: [],
+      privacy,
       createdAt: serverTimestamp(),
     });
   };

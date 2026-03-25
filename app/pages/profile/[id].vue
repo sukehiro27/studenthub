@@ -3,145 +3,158 @@
   <div>
     <NuxtPage />
     
-    <div class="shadow-sm bg-white dark:bg-gray-900">
-      <UButton icon="i-lucide-x" class="p-4 bg-transparent active:bg-gray-200 text-gray-700" size="xl" @click="goBack"/>
-
-      <div class="flex gap-2 p-4">
-        <UAvatar :alt="profileUser.displayName || ''" :src="profileUser.photoURL || ''" class="w-20 h-20 mb-2" size="3xl"/>
-        <div class="flex flex-col">
-          <span class=" text-center text-xl pt-4 font-bold">{{ profileUser.displayName || '' }}</span>
-          <p class="font-semibold text-gray-400 text-sm">Follower: <span>{{ followersCount }}</span></p>
+    <div v-if="canViewProfile">
+      <div class="shadow-sm bg-white dark:bg-gray-900">
+        <UButton icon="i-lucide-x" class="p-4 bg-transparent active:bg-gray-200 text-gray-700" size="xl" @click="goBack"/>
+  
+        <div class="flex gap-2 p-4">
+          <UAvatar :alt="profileUser.displayName || ''" :src="profileUser.photoURL || ''" class="w-20 h-20 mb-2" size="3xl"/>
+          <div class="flex flex-col">
+            <span class=" text-center text-xl pt-4 font-bold">{{ profileUser.displayName || '' }}</span>
+            <p class="font-semibold text-gray-400 text-sm">Follower: <span>{{ followersCount }}</span></p>
+          </div>
+        </div>
+          <span class="flex justify-center pb-2">{{ profileUser.bio || "No bio yet" }}</span>
+  
+        <div class="flex gap-3 p-4">
+          <UButton v-if="isOwnProfile" class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" @click="editProfile()">Edit Profile</UButton>
+  
+          <template v-else>
+            <UButton class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" :disable="isFollowing" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : 'Follow' }}</UButton>
+            <UButton v-if="canMessage" class="w-full bg-gray-300 text-lg flex justify-center font-semibold rounded-full" @click="sendMessage()">Message</UButton>
+          </template>
         </div>
       </div>
-        <span class="flex justify-center pb-2">{{ profileUser.bio || "No bio yet" }}</span>
-
-      <div class="flex gap-3 p-4">
-        <UButton v-if="isOwnProfile" class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" @click="editProfile()">Edit Profile</UButton>
-
-        <template v-else>
-          <UButton class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" :disable="isFollowing" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : 'Follow' }}</UButton>
-          <UButton class="w-full bg-gray-300 text-lg flex justify-center font-semibold rounded-full" @click="sendMessage()">Message</UButton>
-        </template>
-      </div>
-    </div>
-
-    <div>
-      <h2 class="p-4 font-semibold">Timeline ─┐</h2>
-
-      <div class="bg-white dark:bg-gray-900">
-          <div v-if="posts.length === 0">
-            <span class="text-center flex justify-center text-gray-400 py-4">No posts yet.</span>
-          </div>
-
-          <div v-for="post in posts" :key="post.id" class="bg-white dark:bg-gray-900 rounded-lg shadow-md mb-4">
-            <div class="flex items-center gap-3 p-4">
-              <UAvatar class="w-12 h-12" size="2xl" :alt="post.name" :src="post.avatar" />
-              <div class="flex-1">
-                <p class="text-md font-semibold text-gray-600 dark:text-white">{{ post.name }}</p>
-                <p class="text-sm text-gray-400">{{ formatPostTime(post.createdAt) }}</p>
+      
+        <div v-if="canViewPosts">
+          <h2 class="p-4 font-semibold">Timeline ─┐</h2>
+    
+          <div class="bg-white dark:bg-gray-900">
+              <div v-if="posts.length === 0">
+                <span class="text-center flex justify-center text-gray-400 py-4">No posts yet.</span>
               </div>
-
-              <div>
-                <UPopover>
-                  <UButton icon="i-lucide-more-vertical" class="bg-transparent text-gray-700" />
-
-                  <template #content>
-                    <div v-if="post.userId === user?.uid" class="flex flex-col gap-2 p-2">
-                      <UButton class="bg-transparent text-blue-600 hover:bg-blue-50 justify-start" icon="i-lucide-edit" @click="handleEdit(post)">Edit</UButton>
-                      <UButton class="bg-transparent text-red-600 hover:bg-red-50 justify-start" icon="i-lucide-trash" @click="handleDelete(post)">Delete</UButton>
-                    </div>
-                  </template>
-                </UPopover>
-              </div>
-
-            </div>
-            <div class="p-2">
-              <p v-if="editingPost?.id !== post.id" class="text-gray-700 dark:text-white mb-2 mx-3">{{ post.content }}</p>
-
-              <div v-else class="flex flex-col gap 2">
-                <UTextarea v-model="editedContent" :rows="3" color="secondary" />
-                
-                <div class="flex gap-2">
-                  <UButton color="secondary" size="sm" @click="saveEdit">Save</UButton>
-                  <UButton color="error" size="sm" @click="cancelEdit">Cancel</UButton>
+    
+              <div v-for="post in posts" :key="post.id" class="bg-white dark:bg-gray-900 rounded-lg shadow-md mb-4">
+                <div class="flex items-center gap-3 p-4">
+                  <UAvatar class="w-12 h-12" size="2xl" :alt="post.name" :src="post.avatar" />
+                  <div class="flex-1">
+                    <p class="text-md font-semibold text-gray-600 dark:text-white">{{ post.name }}</p>
+                    <p class="text-sm text-gray-400">{{ formatPostTime(post.createdAt) }} • {{ post.privacy }}</p>
+                  </div>
+    
+                  <div>
+                    <UPopover>
+                      <UButton icon="i-lucide-more-vertical" class="bg-transparent text-gray-700" />
+    
+                      <template #content>
+                        <div v-if="post.userId === user?.uid" class="flex flex-col gap-2 p-2">
+                          <UButton class="bg-transparent text-blue-600 hover:bg-blue-50 justify-start" icon="i-lucide-edit" @click="handleEdit(post)">Edit</UButton>
+                          <UButton class="bg-transparent text-red-600 hover:bg-red-50 justify-start" icon="i-lucide-trash" @click="handleDelete(post)">Delete</UButton>
+                        </div>
+                      </template>
+                    </UPopover>
+                  </div>
+    
                 </div>
-              </div>
-
-              <div class="flex items-center gap-0">
-                <UButton class="bg-transparent active:bg-gray-200 flex items-center gap-1" @click="toggleLike(post)">
-                  <UIcon name="i-lucide-heart" class="w-5 h-5" :class="post.liked ? 'text-red-500 fill-red-500' : 'text-gray-700 dark:text-white'" /><span class="text-gray-700 dark:text-white">{{ post.likes }}</span>
-                </UButton>
-                <div>
-                  <USlideover side="bottom" :open="activePost === post.id" @close="activePost = null">
-                    <UButton class="bg-transparent active:bg-gray-200" @click="openComments(post)">
-                      <UIcon name="i-lucide-message-square" class="text-gray-700 dark:text-white w-5 h-5" />
-                      <span class="text-gray-700 dark:text-white">{{ post.comments?.length || 0 }}</span>
+                <div class="p-2">
+                  <p v-if="editingPost?.id !== post.id" class="text-gray-700 dark:text-white mb-2 mx-3">{{ post.content }}</p>
+    
+                  <div v-else class="flex flex-col gap 2">
+                    <UTextarea v-model="editedContent" :rows="3" color="secondary" />
+                    
+                    <div class="flex gap-2">
+                      <UButton color="secondary" size="sm" @click="saveEdit">Save</UButton>
+                      <UButton color="error" size="sm" @click="cancelEdit">Cancel</UButton>
+                    </div>
+                  </div>
+    
+                  <div class="flex items-center gap-0">
+                    <UButton class="bg-transparent active:bg-gray-200 flex items-center gap-1" @click="toggleLike(post)">
+                      <UIcon name="i-lucide-heart" class="w-5 h-5" :class="post.liked ? 'text-red-500 fill-red-500' : 'text-gray-700 dark:text-white'" /><span class="text-gray-700 dark:text-white">{{ post.likes }}</span>
                     </UButton>
-
-                    <template #header>
-                      <div class="flex items-center justify-center py-2">
-                        <h2 class="text-xl font-bold text-center">Comments</h2>
-                        <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200" @click="activePost = null">
-                          <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
+                    <div>
+                      <USlideover side="bottom" :open="activePost === post.id" @close="activePost = null">
+                        <UButton class="bg-transparent active:bg-gray-200" @click="openComments(post)">
+                          <UIcon name="i-lucide-message-square" class="text-gray-700 dark:text-white w-5 h-5" />
+                          <span class="text-gray-700 dark:text-white">{{ post.comments?.length || 0 }}</span>
                         </UButton>
-                      </div>
-                    </template>
-
-                    <template #body>
-                      <div v-if="!post.comments || post.comments.length === 0" class="p-4 text-gray-400">
-                        <p class="text-center py-4">no comments yet</p>
-                      </div>
-
-                      <div class="h-80">
-                        <div v-for="comment in post.comments" :key="comment.id" class="flex items-start gap-3 p-4 border-0">
-                          <UAvatar class="w-8 h-8" size="xl" :alt="comment.name" :src="comment.avatar" />
-                          <div class="flex-1">
-                            <div v-if="editingCommentId !== comment.id">
-                              <p class="text-sm font-semibold text-gray-600">{{ comment.name }} <span class="text-xs text-gray-400">. {{ formatPostTime(comment.createdAt) }}</span></p>
-                              <p class="text-gray-700">{{ comment.text }}</p>
-                            </div>
-
-                            <div v-else class="flex flex-col gap-2">
-                              <UInput v-model="editedCommentText"/>
-                              <div class="flex gap-2">
-                                <UButton size="xs" color="secondary" @click="saveCommentEdit(post.id, comment.id)">Save</UButton>
-                                <UButton size="xs" color="error" variant="soft" @click="cancelCommentEdit">Cancel</UButton>
+    
+                        <template #header>
+                          <div class="flex items-center justify-center py-2">
+                            <h2 class="text-xl font-bold text-center">Comments</h2>
+                            <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200" @click="activePost = null">
+                              <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
+                            </UButton>
+                          </div>
+                        </template>
+    
+                        <template #body>
+                          <div v-if="!post.comments || post.comments.length === 0" class="p-4 text-gray-400">
+                            <p class="text-center py-4">no comments yet</p>
+                          </div>
+    
+                          <div class="h-80">
+                            <div v-for="comment in post.comments" :key="comment.id" class="flex items-start gap-3 p-4 border-0">
+                              <UAvatar class="w-8 h-8" size="xl" :alt="comment.name" :src="comment.avatar" />
+                              <div class="flex-1">
+                                <div v-if="editingCommentId !== comment.id">
+                                  <p class="text-sm font-semibold text-gray-600">{{ comment.name }} <span class="text-xs text-gray-400">. {{ formatPostTime(comment.createdAt) }}</span></p>
+                                  <p class="text-gray-700">{{ comment.text }}</p>
+                                </div>
+    
+                                <div v-else class="flex flex-col gap-2">
+                                  <UInput v-model="editedCommentText"/>
+                                  <div class="flex gap-2">
+                                    <UButton size="xs" color="secondary" @click="saveCommentEdit(post.id, comment.id)">Save</UButton>
+                                    <UButton size="xs" color="error" variant="soft" @click="cancelCommentEdit">Cancel</UButton>
+                                  </div>
+                                </div>
+                              </div>
+    
+                              <div v-if="comment.userId === user?.uid">
+                                <UPopover>
+                                  <UButton class="text-gray-500" icon="i-lucide-more-vertical" size="xs" variant="ghost" />
+    
+                                  <template #content>
+                                    <div class="flex flex-col gap-2 p-2">
+                                      <UButton size="sm" class="bg-transparent text-blue-500" icon="i-lucide-edit" @click="startEditComment(comment)">Edit</UButton>
+                                      <UButton size="sm" class="bg-transparent text-red-500" icon="i-lucide-trash" @click="handleDeleteComment(post.id, comment.id)">Delete</UButton>
+                                    </div>
+                                  </template>
+                                </UPopover>
                               </div>
                             </div>
+    
+    
+                            <div v-if="canComment" class="flex items-center gap-3 p-4 border-t-0 fixed bottom-0 left-0 w-full bg-white">
+                                <UInput v-model="post.newComment" placeholder="Add a comment..." color="secondary" size="xl" style="border-radius: 20px;" class="w-full" @keyup.enter="addComment(post)" />
+                              <UButton class="bg-transparent active:bg-gray-200" @click="addComment(post)">
+                                <UIcon name="i-lucide-send" class="text-gray-700 w-6 h-6" />
+                              </UButton>
+                              
+                            </div>
+                            <div v-else class="text-gray-400 text-center p-4 border-t-0 fixed bottom-0 left-0 w-full">
+                              <p>No one can comment on this post.</p>
+                            </div>
                           </div>
-
-                          <div v-if="comment.userId === user?.uid">
-                            <UPopover>
-                              <UButton class="text-gray-500" icon="i-lucide-more-vertical" size="xs" variant="ghost" />
-
-                              <template #content>
-                                <div class="flex flex-col gap-2 p-2">
-                                  <UButton size="sm" class="bg-transparent text-blue-500" icon="i-lucide-edit" @click="startEditComment(comment)">Edit</UButton>
-                                  <UButton size="sm" class="bg-transparent text-red-500" icon="i-lucide-trash" @click="handleDeleteComment(post.id, comment.id)">Delete</UButton>
-                                </div>
-                              </template>
-                            </UPopover>
-                          </div>
-                        </div>
-
-
-                        <div class="flex items-center gap-3 p-4 border-t-0 fixed bottom-0 left-0 w-full bg-white">
-                            <UInput v-model="post.newComment" placeholder="Add a comment..." color="secondary" size="xl" style="border-radius: 20px;" class="w-full" @keyup.enter="addComment(post)" />
-                          <UButton class="bg-transparent active:bg-gray-200" @click="addComment(post)">
-                            <UIcon name="i-lucide-send" class="text-gray-700 w-6 h-6" />
-                          </UButton>
-                        </div>
-                      </div>
-                    </template>
-                  </USlideover>
+                        </template>
+                      </USlideover>
+                    </div>
+                    <UButton class="bg-transparent active:bg-gray-200">
+                      <UIcon name="i-lucide-share" class="text-gray-700 w-5 h-5" />
+                    </UButton>
+                  </div>
                 </div>
-                <UButton class="bg-transparent active:bg-gray-200">
-                  <UIcon name="i-lucide-share" class="text-gray-700 w-5 h-5" />
-                </UButton>
               </div>
             </div>
           </div>
-      </div>
+          <div v-else class="text-center p-10 text-gray-400">
+            <p>Post are private.</p>
+          </div>
+        </div>
+
+    <div v-else class="text-center p-10 text-gray-400">
+      <p>This profile is private.</p>
     </div>
   </div>
 </template>
@@ -171,6 +184,12 @@ const profileUser = ref ({
   photoURL: '',
   bio: '',
   followers: [] as string[],
+  privacy: {
+    profileVisibility: "public",
+    postVisibility: "public",
+    commentPermission: "everyone",
+    messagePermission: "everyone"
+  }
 })
 
 interface Comment {
@@ -199,13 +218,19 @@ const fectchProfile = async () => {
       photoURL: data.photoURL || '',
       bio: data.bio || '',
       followers: data.followers || [],
+      privacy: {
+        profileVisibility: data.privacy?.profileVisibility || "public",
+        postVisibility: data.privacy?.postVisibility || "public",
+        commentPermission: data.privacy?.commentPermission || "everyone",
+        messagePermission: data.privacy?.messagePermission || "everyone"
+      }
     }
   } else {
     console.log('profile not found')
   }
 }
 
-const editProfile = () => router.push(`/profile/${user.value?.uid}`)
+const editProfile = () => router.push(`/profile/editProfile`)
 const sendMessage = () => router.push(`/messages/${user.value?.uid}`)
 
 const toggleFollow = async () => {
@@ -357,4 +382,62 @@ const handleDeleteComment = async (postId: string, commentId: string) => {
 
   await deleteComment(postId, commentId)
 }
+
+const canViewProfile = computed(() => {
+  if (!profileUser.value) return false;
+
+  const visibility = profileUser.value.privacy?.profileVisibility;
+
+  if(visibility === 'public') return true;
+
+  if(visibility === 'friends'){
+    return profileUser.value.followers.includes(user.value?.uid || '')
+  }
+
+  return false;
+})
+
+const canViewPosts = computed(() => {
+  if (!profileUser.value) return false;
+
+  if (profileUser.value.uid === user.value?.uid) return true;
+
+  const visibility = profileUser.value.privacy?.postVisibility;
+
+  if(visibility === 'public') return true;
+
+  if(visibility === 'friends'){
+    return profileUser.value.followers.includes(user.value?.uid || '')
+  }
+
+  return false; 
+})
+
+const canComment = computed(() =>{
+  if (profileUser.value.uid === user.value?.uid) return false;
+
+  const permission = profileUser.value.privacy?.commentPermission;
+
+  if(permission === 'everyone') return true;
+
+  if(permission === 'friends'){
+    return profileUser.value.followers.includes(user.value?.uid || '')
+  }
+
+  return false;
+})
+
+const canMessage = computed (() => {
+  if (profileUser.value.uid === user.value?.uid) return false;
+
+  const permission = profileUser.value.privacy?.messagePermission;
+
+  if(permission === 'everyone') return true;
+
+  if(permission === 'friends'){
+    return profileUser.value.followers.includes(user.value?.uid || '')
+  }
+
+  return false;
+})
 </script>
