@@ -23,7 +23,7 @@ export interface Post {
   createdAt: Date;
   comments: Comment[];
   newComment?: string;
-  privacy?: string;
+  privacy: 'public' | 'friends' | 'private';
 }
 
 
@@ -54,7 +54,7 @@ export function usePosts() {
           createdAt: comment.createdAt ? comment.createdAt.toDate() : new Date(),
         })) : [],
         liked: data.likedBy?.includes(userId) || false,
-        privacy: data.privacy || 'public'
+        privacy: data.privacy ?? 'public'
       } as Post;
     });
   };
@@ -82,7 +82,7 @@ export function usePosts() {
           liked: data.likedBy?.includes(currentUserId) || false,
           createdAt: data.createdAt ? data.createdAt.toDate() : new Date(),
           comments: [],
-          privacy: data.privacy || 'public'
+          privacy: data.privacy ?? 'public'
         } as Post;
       });
     });
@@ -189,9 +189,10 @@ const deletePost = async (postId: string) => {
   await deleteDoc(doc(db, "posts", postId));
 };
 
-const updatePost = async (postId: string, newContent: string) => {
+const updatePost = async (postId: string, newContent: string, newPrivacy: 'public' | 'private' | 'friends') => {
   await updateDoc(doc(db, "posts", postId), {
     content: newContent,
+    privacy: newPrivacy
   });
 };
 
@@ -220,7 +221,8 @@ const getPost = async (id: string) => {
     likes: data.likes || 0,
     liked: false,
     comments: data.comments || [],
-    createdAt: data.createdAt?.toDate?.() || new Date()
+    createdAt: data.createdAt?.toDate?.() || new Date(),
+    privacy: data.privacy ?? 'public'
   }
 }
 

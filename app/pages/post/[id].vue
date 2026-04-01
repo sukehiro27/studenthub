@@ -132,6 +132,7 @@ interface Post {
   comments?: Comment[]
   newComment?: string
   createdAt: Date
+  privacy: 'public' | 'friends' | 'private'
 }
 
 interface Comment {
@@ -143,25 +144,30 @@ interface Comment {
   text: string
 }
 
-onMounted(async () => {
-  post.value = await getPost(route.params.id as string)
+onMounted (async () => {
+  const data = await getPost(route.params.id as string)
 
-  subscribeToComments(route.params.id as string, (comment)=>{
+  if (!data) return
+
+  if (data.privacy === 'private' && data.userId !== user.value?.uid) {
+    router.replace('/home')
+    return
+  }
+
+  if (data.privacy === 'friends') {
+    const isFriend = false
+
+    if(!isFriend) {
+      router.replace('/home')
+      return
+    }
+  }
+
+  post.value = data
+  
+  subscribeToComments(route.params.id as string, (comment) => {
     if (!post.value) return
     post.value.comments = comment
-
-    const commentId = route.query.comment
-
-    if (commentId){
-      nextTick(()=>{
-        const el = document.getElementById(`comment-${commentId}`)
-
-        el?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center'
-        })
-      })
-    }
   })
 })
 

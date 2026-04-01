@@ -76,10 +76,10 @@ const goBack = () => {
 const { savePrivacy, loadPrivacy } = useFirebaseAuth()
 
 const privacy = ref ({
-  profileVisibility: "",
-  postVisibility: "",
-  commentPermission: "",
-  messagePermission: ""
+  profileVisibility: "public",
+  postVisibility: "public",
+  commentPermission: "everyone",
+  messagePermission: "everyone"
 })
 
 const items = ref<AccordionItem[]>([

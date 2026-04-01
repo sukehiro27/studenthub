@@ -1,7 +1,7 @@
   <template>
     <div>
       <NuxtPage />
-      <div>
+      <div class="pb-14">
         <header class="p-4">
           <div>
             <NuxtLink to="/home">
@@ -118,6 +118,28 @@
                 <p class="text-gray-700 dark:text-white mb-2 mx-3" @click="router.push(`/post/${post.id}`)">{{ post.content }}</p>
               </div>
                 <div v-else class="flex flex-col gap 2">
+
+                    <div class="p-4">
+                      <h2 class="text-lg font-bold mb-4">Select Privacy</h2>
+
+                      <div class="flex flex-col gap-3">
+                        <label class="flex items-center gap-2">
+                          <input v-model="editedPrivacy" type="radio" value="public">
+                          🌍 Public
+                        </label>
+
+                        <label class="flex items-center gap-2">
+                          <input v-model="editedPrivacy" type="radio" value="friends">
+                          👥 Friends
+                        </label>
+
+                        <label class="flex items-center gap-2">
+                          <input v-model="editedPrivacy" type="radio" value="private">
+                          🔒 Private
+                        </label>
+                      </div>
+                    </div>
+
                   <UTextarea v-model="editedContent" :rows="3" color="secondary" />
                   
                   <div class="flex gap-2">
@@ -152,7 +174,7 @@
                         <p class="text-center py-4">no comments yet</p>
                       </div>
 
-                      <div class="h-80">
+                      <div class="h-80 pb-10 overflow-y-auto">
                         <div v-for="comment in post.comments" :key="comment.id" class="flex items-start gap-3 p-4 border-0">
                           <UAvatar class="w-8 h-8" size="xl" :alt="comment.name" :src="comment.avatar" />
 
@@ -186,7 +208,7 @@
                         </div>
 
 
-                        <div class="flex items-center gap-3 p-4 border-t-0 fixed overflow-y-auto bottom-0 left-0 w-full bg-white">
+                        <div class="flex items-center gap-3 p-4 border-t-0 fixed bottom-0 left-0 w-full bg-white dark:bg-gray-900">
                             <UInput v-model="post.newComment" placeholder="Add a comment..." color="secondary" size="xl" style="border-radius: 20px;" class="w-full" @keyup.enter="addComment(post)" />
 
                           <UButton class="bg-transparent active:bg-gray-200" @click="addComment(post)">
@@ -209,8 +231,8 @@
             <UFooter class="bg-white dark:bg-gray-900 border-0 h-13">
               <div class="container mx-auto">
                 <div class="flex justify-around items-center absolute bottom-2 left-0 w-full">
-                  <UButton to="/home" icon="i-lucide-home" :active="true" class="p-2 text-gray-700 bg-transparent active:bg-gray-200" />
-                  <UButton icon="i-lucide-message-circle" class="p-2 text-gray-700 bg-transparent active:bg-gray-200" />
+                  <UButton to="/home" icon="i-lucide-home" :class="isActive('/home') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent active:bg-gray-200" />
+                  <UButton to="/messages" icon="i-lucide-message-circle" :class="isActive('/messages') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent active:bg-gray-200" />
 
                     <div>
                         <NotificationPanel />
@@ -273,7 +295,12 @@
   const userName = computed(()=> user.value?.displayName || '')
   const { createNotification } = useNotifications()
   const { followingList, fetchFollowing } = useFollowersWithFollowBack()
-  const privacy = ref('public')
+  const editedPrivacy = ref<'public' | 'friends' | 'private'>('public')
+  const route = useRoute()
+
+  const isActive = (path: string) => {
+    return route.path.startsWith(path)
+  }
   
   interface Comment {
     userId: string
@@ -295,7 +322,7 @@
     comments?: Comment[]
     newComment?: string
     createdAt: Date
-    privacy?: string
+    privacy: 'public' | 'friends' | 'private'
   }
 
   const { friends, loading: friendsLoading, error: friendsError, fetchFriends } = useFriends(true)
@@ -317,7 +344,7 @@
       user.value?.displayName || '',
       user.value?.photoURL || '',
       newPost.value,
-      privacy.value
+      privacy.value || 'public'
     );
 
     newPost.value = '';
@@ -441,6 +468,7 @@
   const handleEdit = (post: Post) => {
     editingPost.value = post
     editedContent.value = post.content
+    editedPrivacy.value = post.privacy
 }
 
   const handleDelete = async (post: Post) => {
@@ -457,7 +485,7 @@ const saveEdit = async () => {
   if (!editedContent.value.trim()) return
   if (!user.value) return
 
-  await updatePost(editingPost.value.id, editedContent.value)
+  await updatePost(editingPost.value.id, editedContent.value, editedPrivacy.value)
   editingPost.value = null
   editedContent.value = ''
   await fetchPosts(user.value?.uid || "")
@@ -511,7 +539,7 @@ const sortedPosts = computed(() => {
     if (post.privacy === 'public') return true
 
     if (post.privacy === 'friends'){
-      return followingList.value.includes(post.userId)
+      return friends.value.some(f => f.uid === post.userId)
     }
 
     if (post.privacy === 'private'){
@@ -528,6 +556,8 @@ watch(followingList, async () => {
   }
 })
 
+const privacy = ref<'public' | 'friends' | 'private'>('public')
+
 const loadPrivacy = async () => {
   if (!user.value?.uid) return
 
@@ -540,8 +570,6 @@ const loadPrivacy = async () => {
     const data = snap.data()
 
     privacy.value = data.postVisibility || 'public'
-
-    console.log("POST PRIVACY:",privacy.value)
 
   }
 }

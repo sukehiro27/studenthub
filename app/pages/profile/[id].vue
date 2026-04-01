@@ -20,7 +20,7 @@
           <UButton v-if="isOwnProfile" class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" @click="editProfile()">Edit Profile</UButton>
   
           <template v-else>
-            <UButton class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" :disable="isFollowing" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : 'Follow' }}</UButton>
+            <UButton class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" :disable="isFollowing" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : isFollowedByUser ? 'Follow Back' : 'Follow' }}</UButton>
             <UButton v-if="canMessage" class="w-full bg-gray-300 text-lg flex justify-center font-semibold rounded-full" @click="sendMessage()">Message</UButton>
           </template>
         </div>
@@ -44,7 +44,7 @@
     
                   <div>
                     <UPopover>
-                      <UButton icon="i-lucide-more-vertical" class="bg-transparent text-gray-700" />
+                      <UButton icon="i-lucide-more-horizontal" class="bg-transparent text-gray-700" />
     
                       <template #content>
                         <div v-if="post.userId === user?.uid" class="flex flex-col gap-2 p-2">
@@ -60,11 +60,33 @@
                   <p v-if="editingPost?.id !== post.id" class="text-gray-700 dark:text-white mb-2 mx-3">{{ post.content }}</p>
     
                   <div v-else class="flex flex-col gap 2">
+
+                    <div class="p-4">
+                      <h2 class="text-lg font-bold mb-4">Select Privacy</h2>
+
+                      <div class="flex flex-col gap-3">
+                        <label class="flex items-center gap-2">
+                          <input v-model="editedPrivacy" type="radio" value="public">
+                          🌍 Public
+                        </label>
+
+                        <label class="flex items-center gap-2">
+                          <input v-model="editedPrivacy" type="radio" value="friends">
+                          👥 Friends
+                        </label>
+
+                        <label class="flex items-center gap-2">
+                          <input v-model="editedPrivacy" type="radio" value="private">
+                          🔒 Private
+                        </label>
+                      </div>
+                    </div>
+
                     <UTextarea v-model="editedContent" :rows="3" color="secondary" />
                     
                     <div class="flex gap-2">
-                      <UButton color="secondary" size="sm" @click="saveEdit">Save</UButton>
-                      <UButton color="error" size="sm" @click="cancelEdit">Cancel</UButton>
+                      <UButton class="text-blue-500 bg-transparent active:bg-gray-200" size="lg" @click="saveEdit">Save</UButton>
+                      <UButton class="text-red-500 bg-transparent active:bg-gray-200" size="lg" @click="cancelEdit">Cancel</UButton>
                     </div>
                   </div>
     
@@ -175,6 +197,7 @@ const route = useRoute()
 const { posts, fetchUserPosts, incrementLikes, addCommentToPost, subscribeToComments, deletePost, updatePost, deleteComment, updateComment } = usePosts()
 const { createNotification } = useNotifications()
 const { followUser, unfollowUser } = useFollowersWithFollowBack()
+const editedPrivacy = ref<'public' | 'friends' | 'private'>('public')
 
 const userId = route.params.id as string
 
@@ -192,6 +215,8 @@ const profileUser = ref ({
   }
 })
 
+const currentUserFollowers = ref<string[]>([])
+
 interface Comment {
     userId: string
     id: string
@@ -204,6 +229,8 @@ interface Comment {
 const isOwnProfile = computed(() => user.value?.uid === profileUser.value.uid )
 
 const isFollowing = computed(() => profileUser.value.followers.includes(user.value?.uid || ''))
+
+const isFollowedByUser = computed(() => currentUserFollowers.value.includes(profileUser.value.uid))
 
 const followersCount = computed(() => profileUser.value.followers.length)
 
@@ -254,10 +281,22 @@ const toggleFollow = async () => {
   }
 }
 
+const fetchCurrentUser = async () => {
+  if (!user.value?.uid) return
+
+  const snap = await  getDoc(doc(db, 'users', user.value?.uid))
+
+  if (snap.exists()) {
+    currentUserFollowers.value = snap.data().followers || []
+  }
+}
+
 const goBack = () => router.back()
 
 onMounted(async () => {
   await fectchProfile();
+  await fetchCurrentUser();
+
   if (route.params.id && user.value?.uid) {
     fetchUserPosts(route.params.id as string, user.value?.uid);
   }
@@ -329,6 +368,7 @@ const openComments = async (post: Post) => {
   const handleEdit = (post: Post) => {
     editingPost.value = post
     editedContent.value = post.content
+    editedPrivacy.value = post.privacy
 }
 
   const handleDelete = async (post: Post) => {
@@ -344,7 +384,7 @@ const saveEdit = async () => {
   if (!editedContent.value.trim()) return
   if (!user.value) return
 
-  await updatePost(editingPost.value.id, editedContent.value)
+  await updatePost(editingPost.value.id, editedContent.value, editedPrivacy.value)
   editingPost.value = null
   editedContent.value = ''
   cancelEdit()
