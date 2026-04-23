@@ -232,8 +232,12 @@
               <div class="container mx-auto">
                 <div class="flex justify-around items-center absolute bottom-2 left-0 w-full">
                   <UButton to="/home" icon="i-lucide-home" :class="isActive('/home') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent active:bg-gray-200" />
-                  <UButton to="/messages" icon="i-lucide-message-circle" :class="isActive('/messages') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent active:bg-gray-200" />
-
+                  <div class="relative">
+                    <UButton to="/messages" icon="i-lucide-message-circle" :class="isActive('/messages') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent active:bg-gray-200" />
+                      <span v-if="unreadChatsCount > 0" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                        {{ unreadChatsCount > 9 ? '9+' : unreadChatsCount }}
+                      </span>
+                  </div>
                     <div>
                         <NotificationPanel />
                     </div>
@@ -287,6 +291,7 @@
   import { useFollowersWithFollowBack } from '@/composables/useFollowersWithFollowBack'
   import { db } from '@/composables/usefirebase'
   import { doc, getDoc } from 'firebase/firestore'
+  import { useChats } from '@/composables/useChats'
 
   const open = ref(false)
   const openSearch = ref(false)
@@ -443,7 +448,16 @@
     return date.toLocaleDateString()
   }
 
-  const { posts, fetchPosts, createPost, incrementLikes, addCommentToPost, subscribeToComments, deletePost, updatePost, deleteComment, updateComment} = usePosts()
+  const { posts,
+     fetchPosts,
+     createPost,
+     incrementLikes,
+     addCommentToPost,
+     subscribeToComments,
+     deletePost,
+     updatePost,
+     deleteComment,
+     updateComment} = usePosts()
 
   onMounted(async () => {
     fetchFriends()
@@ -573,4 +587,19 @@ const loadPrivacy = async () => {
 
   }
 }
+
+const { fetchChats, unreadChatsCount, fetchUnreadCount } = useChats()
+
+onMounted(() => {
+  if (user.value?.uid) {
+    fetchChats(user.value.uid)
+    fetchUnreadCount(user.value.uid)
+  }
+})
+watch(user, (u) => {
+  if (u?.uid) {
+    fetchChats(u.uid)
+    fetchUnreadCount(u.uid)
+  }
+}, { immediate: true })
 </script>

@@ -108,18 +108,27 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePosts } from '@/composables/usePosts'
 import { useFirebaseAuth } from '@/composables/useFirebaseAuth'
 import {  useNotifications } from '@/composables/useNotifications'
 
 const { createNotification } = useNotifications()
-const { getPost, fetchPosts, deletePost, updatePost, incrementLikes, addCommentToPost, updateComment, subscribeToComments, deleteComment} = usePosts()
+const { getPost,
+   fetchPosts,
+   deletePost,
+   updatePost,
+   incrementLikes,
+   addCommentToPost,
+   updateComment,
+   subscribeToComments,
+   deleteComment} = usePosts()
 const { user } = useFirebaseAuth()
 const route = useRoute()
 const router = useRouter()
 const post = ref<Post | null>(null)
+const editedPrivacy = ref<'public' | 'friends' | 'private'>('public')
 
 interface Post {
   id: string
@@ -212,7 +221,7 @@ const saveEdit = async () => {
   if (!editedContent.value.trim()) return
   if (!user.value) return
 
-  await updatePost(editingPost.value.id, editedContent.value)
+  await updatePost(editingPost.value.id, editedContent.value, editedPrivacy.value)
   editingPost.value = null
   editedContent.value = ''
   await fetchPosts(user.value?.uid || '')
