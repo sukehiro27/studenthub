@@ -1,0 +1,283 @@
+import { ref } from 'vue'
+import {
+  collection,
+  query,
+  orderBy,
+  onSnapshot,
+  addDoc,
+  updateDoc,
+  doc,
+  serverTimestamp,
+  getDoc,
+  getDocs,
+  where,
+  type Timestamp
+} from 'firebase/firestore'
+import { db } from '@/composables/usefirebase'
+
+export interface Chat {
+  id: string
+  participants: string[]
+  participantDetails: Record<string, ChatParticipant>
+  lastMessage: string
+  lastSenderId: string
+  lastMessageAt: Timestamp | null
+  unreadCount: Record<string, number>   // { uid: count } per participant
+  isGroup?: boolean
+  groupName?: string
+  groupAvatar?: string
+  createdAt: Timestamp
+  updatedAt: Timestamp
+}
+
+export interface ChatParticipant {
+  displayName: string
+  photoURL: string
+}
+
+export interface Message {
+  id: string
+  senderId: string
+  senderName: string
+  senderAvatar: string
+  text: string
+  createdAt: Timestamp | Date
+}
+
+const chats = ref<Chat[]>([])
+
+export const useChats = () => {
+
+  // ── Fetch all chats (real-time) ───────────────────────────────────────────
+  const fetchChats = (uid: string) => {
+    const q = query(
+      collection(db, 'chats'),
+      where('participants', 'array-contains', uid),
+      orderBy('updatedAt', 'desc')
+    )
+    onSnapshot(q, (snapshot) => {
+      chats.value = snapshot.docs.map(d => ({
+        id: d.id,
+        ...(d.data() as Omit<Chat, 'id'>)
+      }))
+    })
+  }
+
+  // ── Total unread count (for nav badge) ────────────────────────────────────
+  const unreadChatsCount = ref(0)
+
+  const fetchUnreadCount = (uid: string) => {
+    const q = query(
+      collection(db, 'chats'),
+      where('participants', 'array-contains', uid),
+      orderBy('updatedAt', 'desc')
+    )
+    onSnapshot(q, (snapshot) => {
+      let total = 0
+      snapshot.docs.forEach(d => {
+        const data = d.data() as Chat
+        total += data.unreadCount?.[uid] ?? 0
+      })
+      unreadChatsCount.value = total
+    })
+  }
+
+  // ── Get or create DM chat ─────────────────────────────────────────────────
+  const getOrCreateChat = async (
+    currentUid: string,
+    currentDisplayName: string,
+    currentPhotoURL: string,
+    targetUid: string,
+    targetDisplayName: string,
+    targetPhotoURL: string
+  ): Promise<string> => {
+    if (!currentUid || !targetUid) throw new Error('Missing UID')
+    if (currentUid === targetUid) throw new Error('Cannot chat with yourself')
+
+    const q = query(
+      collection(db, 'chats'),
+      where('participants', 'array-contains', currentUid)
+    )
+    const snapshot = await getDocs(q)
+
+    const existing = snapshot.docs.find(d => {
+      const data = d.data() as Chat
+      return (
+        !data.isGroup &&
+        data.participants.length === 2 &&
+        data.participants.includes(targetUid)
+      )
+    })
+
+    if (existing) return existing.id
+
+    const participantDetails: Record<string, ChatParticipant> = {}
+    participantDetails[currentUid] = {
+      displayName: currentDisplayName || 'Unknown',
+      photoURL: currentPhotoURL || ''
+    }
+    participantDetails[targetUid] = {
+      displayName: targetDisplayName || 'Unknown',
+      photoURL: targetPhotoURL || ''
+    }
+
+    const newChat = await addDoc(collection(db, 'chats'), {
+      participants: [currentUid, targetUid],
+      participantDetails,
+      isGroup: false,
+      lastMessage: '',
+      lastSenderId: '',
+      lastMessageAt: null,
+      unreadCount: { [currentUid]: 0, [targetUid]: 0 },
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+
+    return newChat.id
+  }
+
+  // ── Create group chat ─────────────────────────────────────────────────────
+  const createGroupChat = async (
+    members: { uid: string; displayName: string; photoURL: string }[],
+    groupName: string
+  ): Promise<string> => {
+    const participants = members.map(m => m.uid)
+    const participantDetails: Record<string, ChatParticipant> = {}
+    const unreadCount: Record<string, number> = {}
+
+    members.forEach(m => {
+      participantDetails[m.uid] = { displayName: m.displayName, photoURL: m.photoURL }
+      unreadCount[m.uid] = 0
+    })
+
+    const newChat = await addDoc(collection(db, 'chats'), {
+      participants,
+      participantDetails,
+      isGroup: true,
+      groupName,
+      groupAvatar: '',
+      lastMessage: '',
+      lastSenderId: '',
+      lastMessageAt: null,
+      unreadCount,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+
+    return newChat.id
+  }
+
+  // ── Subscribe to messages (real-time) ────────────────────────────────────
+  const subscribeToMessages = (
+    chatId: string,
+    callback: (messages: Message[]) => void
+  ) => {
+    const q = query(
+      collection(db, 'chats', chatId, 'messages'),
+      orderBy('createdAt', 'asc')
+    )
+    return onSnapshot(q, (snapshot) => {
+      callback(
+        snapshot.docs.map(d => ({
+          id: d.id,
+          ...(d.data() as Omit<Message, 'id'>)
+        }))
+      )
+    })
+  }
+
+  // ── Send a message ────────────────────────────────────────────────────────
+  const sendMessage = async (
+    chatId: string,
+    senderId: string,
+    senderName: string,
+    senderAvatar: string,
+    text: string,
+    participants: string[]
+  ) => {
+    if (!text.trim()) return
+
+    await addDoc(collection(db, 'chats', chatId, 'messages'), {
+      senderId,
+      senderName,
+      senderAvatar,
+      text: text.trim(),
+      createdAt: serverTimestamp()
+    })
+
+    // Increment unreadCount for all OTHER participants
+    const unreadUpdate: Record<string, number> = {}
+    const chatSnap = await getDoc(doc(db, 'chats', chatId))
+    const chatData = chatSnap.data() as Chat
+    participants.forEach(uid => {
+      if (uid !== senderId) {
+        unreadUpdate[`unreadCount.${uid}`] = (chatData.unreadCount?.[uid] ?? 0) + 1
+      }
+    })
+
+    await updateDoc(doc(db, 'chats', chatId), {
+      lastMessage: text.trim(),
+      lastSenderId: senderId,
+      lastMessageAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      ...unreadUpdate
+    })
+  }
+
+  // ── Mark chat as read (clears unread count for this user) ────────────────
+  const markAsRead = async (chatId: string, uid: string) => {
+    await updateDoc(doc(db, 'chats', chatId), {
+      [`unreadCount.${uid}`]: 0
+    })
+  }
+
+  // ── Add member to group chat ─────────────────────────────────────────────
+  const addMemberToGroup = async (
+    chatId: string,
+    newMember: { uid: string; displayName: string; photoURL: string }
+  ) => {
+    const chatRef = doc(db, 'chats', chatId)
+    const snap = await getDoc(chatRef)
+    if (!snap.exists()) return
+
+    const data = snap.data() as Chat
+    if (data.participants.includes(newMember.uid)) return // already a member
+
+    const updatedParticipants = [...data.participants, newMember.uid]
+    const updatedDetails = {
+      ...data.participantDetails,
+      [newMember.uid]: {
+        displayName: newMember.displayName,
+        photoURL: newMember.photoURL
+      }
+    }
+    const updatedUnread = { ...(data.unreadCount ?? {}), [newMember.uid]: 0 }
+
+    await updateDoc(chatRef, {
+      participants: updatedParticipants,
+      participantDetails: updatedDetails,
+      unreadCount: updatedUnread
+    })
+  }
+
+  // ── Get single chat ───────────────────────────────────────────────────────
+  const getChatById = async (chatId: string): Promise<Chat | null> => {
+    const snap = await getDoc(doc(db, 'chats', chatId))
+    if (!snap.exists()) return null
+    return { id: snap.id, ...(snap.data() as Omit<Chat, 'id'>) }
+  }
+
+  return {
+    chats,
+    unreadChatsCount,
+    fetchChats,
+    fetchUnreadCount,
+    getOrCreateChat,
+    createGroupChat,
+    subscribeToMessages,
+    sendMessage,
+    markAsRead,
+    getChatById,
+    addMemberToGroup
+  }
+}
