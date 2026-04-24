@@ -12,6 +12,8 @@
   "dependencies": {
     "@nuxt/eslint": "^1.13.0",
     "@nuxt/ui": "^4.4.0",
+    "@nuxtjs/robots": "^6.0.8",
+    "@nuxtjs/sitemap": "^8.0.13",
     "eslint": "^9.39.2",
     "firebase": "^12.9.0",
     "nuxt": "^4.3.0",

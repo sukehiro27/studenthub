@@ -5,7 +5,7 @@
     
     <div v-if="canViewProfile">
       <div class="shadow-sm bg-white dark:bg-gray-900">
-        <UButton icon="i-lucide-x" class="p-4 bg-transparent active:bg-gray-200 text-gray-700" size="xl" @click="goBack"/>
+        <UButton icon="i-lucide-x" class="p-4 bg-transparent active:bg-gray-200 text-gray-600 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-800" size="xl" @click="goBack"/>
   
         <div class="flex gap-2 p-4">
           <UAvatar :alt="profileUser.displayName || ''" :src="profileUser.photoURL || ''" class="w-20 h-20 mb-2" size="3xl"/>
@@ -17,11 +17,11 @@
           <span class="flex justify-center pb-2">{{ profileUser.bio || "No bio yet" }}</span>
   
         <div class="flex gap-3 p-4">
-          <UButton v-if="isOwnProfile" class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" @click="editProfile()">Edit Profile</UButton>
+          <UButton v-if="isOwnProfile" class="w-full bg-blue-500 text-lg text-white flex justify-center font-semibold rounded-full hover:bg-gray-200 dark:hover:bg-gray-800" @click="editProfile()">Edit Profile</UButton>
   
           <template v-else>
-            <UButton class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full" :disable="isFollowing" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : isFollowedByUser ? 'Follow Back' : 'Follow' }}</UButton>
-            <UButton v-if="canMessage" class="w-full bg-gray-300 text-lg flex justify-center font-semibold rounded-full" @click="sendMessage()">Message</UButton>
+            <UButton class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full hover:bg-gray-200 dark:hover:bg-gray-800" :disable="isFollowing" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : isFollowedByUser ? 'Follow Back' : 'Follow' }}</UButton>
+            <UButton v-if="canMessage" class="w-full bg-gray-300 text-lg flex justify-center font-semibold rounded-full hover:bg-gray-200 dark:hover:bg-gray-800" @click="sendMessage()">Message</UButton>
           </template>
         </div>
       </div>
@@ -44,12 +44,12 @@
     
                   <div>
                     <UPopover>
-                      <UButton icon="i-lucide-more-horizontal" class="bg-transparent text-gray-700" />
+                      <UButton icon="i-lucide-more-horizontal" class="bg-transparent text-gray-600 hover:bg-gray-200 dark:hover:bg-gray-800" />
     
                       <template #content>
                         <div v-if="post.userId === user?.uid" class="flex flex-col gap-2 p-2">
-                          <UButton class="bg-transparent text-blue-600 hover:bg-blue-50 justify-start" icon="i-lucide-edit" @click="handleEdit(post)">Edit</UButton>
-                          <UButton class="bg-transparent text-red-600 hover:bg-red-50 justify-start" icon="i-lucide-trash" @click="handleDelete(post)">Delete</UButton>
+                          <UButton class="bg-transparent text-blue-600 hover:bg-gray-200 dark:hover:bg-gray-800 justify-start" icon="i-lucide-edit" @click="handleEdit(post)">Edit</UButton>
+                          <UButton class="bg-transparent text-red-600 hover:bg-gray-200 dark:hover:bg-gray-800 justify-start" icon="i-lucide-trash" @click="handleDelete(post)">Delete</UButton>
                         </div>
                       </template>
                     </UPopover>
@@ -67,17 +67,17 @@
                       <div class="flex flex-col gap-3">
                         <label class="flex items-center gap-2">
                           <input v-model="editedPrivacy" type="radio" value="public">
-                          🌍 Public
+                           Public
                         </label>
 
                         <label class="flex items-center gap-2">
                           <input v-model="editedPrivacy" type="radio" value="friends">
-                          👥 Friends
+                           Friends
                         </label>
 
                         <label class="flex items-center gap-2">
                           <input v-model="editedPrivacy" type="radio" value="private">
-                          🔒 Private
+                           Private
                         </label>
                       </div>
                     </div>
@@ -85,18 +85,18 @@
                     <UTextarea v-model="editedContent" :rows="3" color="secondary" />
                     
                     <div class="flex gap-2">
-                      <UButton class="text-blue-500 bg-transparent active:bg-gray-200" size="lg" @click="saveEdit">Save</UButton>
-                      <UButton class="text-red-500 bg-transparent active:bg-gray-200" size="lg" @click="cancelEdit">Cancel</UButton>
+                      <UButton class="text-blue-500 bg-transparent active:bg-gray-200 hover:bg-gray-200 dark:hover:bg-gray-800" size="lg" @click="saveEdit">Save</UButton>
+                      <UButton class="text-red-500 bg-transparent active:bg-gray-200 hover:bg-gray-200 dark:hover:bg-gray-800" size="lg" @click="cancelEdit">Cancel</UButton>
                     </div>
                   </div>
     
                   <div class="flex items-center gap-0">
-                    <UButton class="bg-transparent active:bg-gray-200 flex items-center gap-1" @click="toggleLike(post)">
+                    <UButton class="bg-transparent active:bg-gray-200 hover:bg-gray-200 dark:hover:bg-gray-800 flex items-center gap-1" @click="toggleLike(post)">
                       <UIcon name="i-lucide-heart" class="w-5 h-5" :class="post.liked ? 'text-red-500 fill-red-500' : 'text-gray-700 dark:text-white'" /><span class="text-gray-700 dark:text-white">{{ post.likes }}</span>
                     </UButton>
                     <div>
                       <USlideover side="bottom" :open="activePost === post.id" @close="activePost = null">
-                        <UButton class="bg-transparent active:bg-gray-200" @click="openComments(post)">
+                        <UButton class="bg-transparent active:bg-gray-200 hover:bg-gray-200 dark:hover:bg-gray-800" @click="openComments(post)">
                           <UIcon name="i-lucide-message-square" class="text-gray-700 dark:text-white w-5 h-5" />
                           <span class="text-gray-700 dark:text-white">{{ post.comments?.length || 0 }}</span>
                         </UButton>
@@ -104,7 +104,7 @@
                         <template #header>
                           <div class="flex items-center justify-center py-2">
                             <h2 class="text-xl font-bold text-center">Comments</h2>
-                            <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200" @click="activePost = null">
+                            <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200 hover:bg-gray-200 dark:hover:bg-gray-800" @click="activePost = null">
                               <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
                             </UButton>
                           </div>
@@ -135,12 +135,12 @@
     
                               <div v-if="comment.userId === user?.uid">
                                 <UPopover>
-                                  <UButton class="text-gray-500" icon="i-lucide-more-vertical" size="xs" variant="ghost" />
+                                  <UButton class="text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-800" icon="i-lucide-more-vertical" size="xs" variant="ghost" />
     
                                   <template #content>
                                     <div class="flex flex-col gap-2 p-2">
-                                      <UButton size="sm" class="bg-transparent text-blue-500" icon="i-lucide-edit" @click="startEditComment(comment)">Edit</UButton>
-                                      <UButton size="sm" class="bg-transparent text-red-500" icon="i-lucide-trash" @click="handleDeleteComment(post.id, comment.id)">Delete</UButton>
+                                      <UButton size="sm" class="bg-transparent text-blue-500 hover:bg-gray-200 dark:hover:bg-gray-800" icon="i-lucide-edit" @click="startEditComment(comment)">Edit</UButton>
+                                      <UButton size="sm" class="bg-transparent text-red-500 hover:bg-gray-200 dark:hover:bg-gray-800" icon="i-lucide-trash" @click="handleDeleteComment(post.id, comment.id)">Delete</UButton>
                                     </div>
                                   </template>
                                 </UPopover>
@@ -162,8 +162,8 @@
                         </template>
                       </USlideover>
                     </div>
-                    <UButton class="bg-transparent active:bg-gray-200">
-                      <UIcon name="i-lucide-share" class="text-gray-700 w-5 h-5" />
+                    <UButton class="bg-transparent active:bg-gray-200 hover:bg-gray-200 dark:hover:bg-gray-800">
+                      <UIcon name="i-lucide-share" class="text-gray-600 dark:text-white w-5 h-5" />
                     </UButton>
                   </div>
                 </div>

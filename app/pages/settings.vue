@@ -22,7 +22,7 @@
     </div>
 
     <footer>
-      <p class="text-center text-sm text-gray-400 absolute bottom-0 left-0 right-0 p-6">© 2026 StudentHub. All rights reserved.</p>
+      <p class="text-center text-sm text-gray-400 absolute bottom-0 left-0 right-0 p-6">© 2026 Kizuna. All rights reserved.</p>
     </footer>
   </div>
 </template>

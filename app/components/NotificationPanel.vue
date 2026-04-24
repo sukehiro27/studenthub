@@ -1,7 +1,7 @@
 <template>
   <div>
     <USlideover side="right" :open="isOpen" @close="isOpen = false">
-      <UButton class="text-gray-700 bg-transparent active:bg-gray-200 relative" @click="isOpen = true">
+      <UButton class="text-gray-700 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800 relative" @click="isOpen = true">
         <UIcon name="i-lucide-bell" class="w-6 h-6" />
         <span v-if="unreadCount > 0" class="absolute top-1 right-1 flex-block h-3 w-3 rounded-full ring-2 ring-white bg-red-500 text-white text-[8px] font-bold flex items-center justify-center">
           {{ unreadCount }}

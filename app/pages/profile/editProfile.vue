@@ -2,10 +2,9 @@
   <div>
     <header>
       <h1 class="text-center font-bold text-2xl p-4">Edit Profile</h1>
-      <UButton icon="i-lucide-arrow-left" class="bg-transparent absolute top-1.5 left-0 text-gray-900 active:bg-white/50 p-4" @click="goBack" />
     </header>
 
-    <div class="flex flex-col items-start gap-3 w-full p-6">
+    <div class="flex flex-col items-center gap-3 w-full p-6">
       <div class="flex-1">
         <h1 class="text-md font-semibold">Firstname</h1>
         <UInput v-model="firstname" class="w-91.5" color="secondary" style="border-radius: 10px;" />
@@ -21,7 +20,8 @@
         <UTextarea v-model="bio" class="w-91.5" color="secondary" placeholder="Write something about yourself" />
       </div>
 
-      <UButton class="w-full rounded-full flex justify-center bg-blue-500" @click="saveProfile">Save</UButton>
+      <UButton class="w-91.5 rounded-full flex justify-center bg-blue-500 hover:bg-gray-200 dark:hover:bg-gray-800" @click="saveProfile">Save</UButton>
+      <UButton class="w-91.5 rounded-full flex justify-center bg-red-500 hover:bg-gray-300 dark:hover:bg-gray-600" @click="goBack">Cancel</UButton>
     </div>
   </div>
 </template>

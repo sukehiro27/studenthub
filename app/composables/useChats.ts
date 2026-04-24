@@ -6,6 +6,7 @@ import {
   onSnapshot,
   addDoc,
   updateDoc,
+  deleteDoc,
   doc,
   serverTimestamp,
   getDoc,
@@ -26,6 +27,7 @@ export interface Chat {
   isGroup?: boolean
   groupName?: string
   groupAvatar?: string
+  adminId?: string              // UID of the group creator / admin
   createdAt: Timestamp
   updatedAt: Timestamp
 }
@@ -42,6 +44,7 @@ export interface Message {
   senderAvatar: string
   text: string
   createdAt: Timestamp | Date
+  isSystem?: boolean            // true for leave/join/remove notices
 }
 
 const chats = ref<Chat[]>([])
@@ -137,9 +140,11 @@ export const useChats = () => {
   }
 
   // ── Create group chat ─────────────────────────────────────────────────────
+  // members[0] is treated as the admin/creator
   const createGroupChat = async (
     members: { uid: string; displayName: string; photoURL: string }[],
-    groupName: string
+    groupName: string,
+    creatorUid: string
   ): Promise<string> => {
     const participants = members.map(m => m.uid)
     const participantDetails: Record<string, ChatParticipant> = {}
@@ -156,6 +161,7 @@ export const useChats = () => {
       isGroup: true,
       groupName,
       groupAvatar: '',
+      adminId: creatorUid,      // first member / creator is the admin
       lastMessage: '',
       lastSenderId: '',
       lastMessageAt: null,
@@ -165,6 +171,87 @@ export const useChats = () => {
     })
 
     return newChat.id
+  }
+
+  // ── Remove a member from group (admin only) ───────────────────────────────
+  const removeMemberFromGroup = async (
+    chatId: string,
+    adminUid: string,
+    targetUid: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    const chatRef = doc(db, 'chats', chatId)
+    const snap = await getDoc(chatRef)
+    if (!snap.exists()) return { success: false, error: 'Chat not found.' }
+
+    const data = snap.data() as Chat
+
+    // Only admin can remove members
+    if (data.adminId !== adminUid) {
+      return { success: false, error: 'Only the group admin can remove members.' }
+    }
+
+    // Cannot remove yourself via this function — use leaveGroup instead
+    if (targetUid === adminUid) {
+      return { success: false, error: 'Use leaveGroup to leave the chat.' }
+    }
+
+    if (!data.participants.includes(targetUid)) {
+      return { success: false, error: 'User is not a member of this group.' }
+    }
+
+    const removedName = data.participantDetails?.[targetUid]?.displayName || 'Someone'
+    const updatedParticipants = data.participants.filter(p => p !== targetUid)
+    const { [targetUid]: _removedDetail, ...updatedDetails } = data.participantDetails
+    const { [targetUid]: _removedUnread, ...updatedUnread } = data.unreadCount ?? {}
+
+    await addDoc(collection(db, 'chats', chatId, 'messages'), {
+      senderId: 'system',
+      senderName: 'system',
+      senderAvatar: '',
+      text: `${removedName} was removed from the group.`,
+      isSystem: true,
+      createdAt: serverTimestamp()
+    })
+
+    await updateDoc(chatRef, {
+      participants: updatedParticipants,
+      participantDetails: updatedDetails,
+      unreadCount: updatedUnread,
+      lastMessage: `${removedName} was removed from the group.`,
+      lastSenderId: 'system',
+      lastMessageAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+
+    return { success: true }
+  }
+
+  // ── Transfer admin to another member ─────────────────────────────────────
+  const transferAdmin = async (
+    chatId: string,
+    currentAdminUid: string,
+    newAdminUid: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    const chatRef = doc(db, 'chats', chatId)
+    const snap = await getDoc(chatRef)
+    if (!snap.exists()) return { success: false, error: 'Chat not found.' }
+
+    const data = snap.data() as Chat
+
+    if (data.adminId !== currentAdminUid) {
+      return { success: false, error: 'Only the current admin can transfer admin.' }
+    }
+
+    if (!data.participants.includes(newAdminUid)) {
+      return { success: false, error: 'New admin must be a member of this group.' }
+    }
+
+    await updateDoc(chatRef, {
+      adminId: newAdminUid,
+      updatedAt: serverTimestamp()
+    })
+
+    return { success: true }
   }
 
   // ── Subscribe to messages (real-time) ────────────────────────────────────
@@ -253,10 +340,23 @@ export const useChats = () => {
     }
     const updatedUnread = { ...(data.unreadCount ?? {}), [newMember.uid]: 0 }
 
+    await addDoc(collection(db, 'chats', chatId, 'messages'), {
+      senderId: 'system',
+      senderName: 'system',
+      senderAvatar: '',
+      text: `${newMember.displayName} was added to the group.`,
+      isSystem: true,
+      createdAt: serverTimestamp()
+    })
+
     await updateDoc(chatRef, {
       participants: updatedParticipants,
       participantDetails: updatedDetails,
-      unreadCount: updatedUnread
+      unreadCount: updatedUnread,
+      lastMessage: `${newMember.displayName} was added to the group.`,
+      lastSenderId: 'system',
+      lastMessageAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
     })
   }
 
@@ -265,6 +365,69 @@ export const useChats = () => {
     const snap = await getDoc(doc(db, 'chats', chatId))
     if (!snap.exists()) return null
     return { id: snap.id, ...(snap.data() as Omit<Chat, 'id'>) }
+  }
+
+  // ── Leave group chat (removes user from participants) ─────────────────────
+  const leaveGroup = async (chatId: string, uid: string, displayName?: string) => {
+    const chatRef = doc(db, 'chats', chatId)
+    const snap = await getDoc(chatRef)
+    if (!snap.exists()) return
+
+    const data = snap.data() as Chat
+    const name = displayName || data.participantDetails?.[uid]?.displayName || 'Someone'
+    const updatedParticipants = data.participants.filter(p => p !== uid)
+    const { [uid]: _removedDetail, ...updatedDetails } = data.participantDetails
+    const { [uid]: _removedUnread, ...updatedUnread } = data.unreadCount ?? {}
+
+    // If no one left, delete the whole chat
+    if (updatedParticipants.length === 0) {
+      await deleteDoc(chatRef)
+      return
+    }
+
+    // Send system message before updating participants
+    await addDoc(collection(db, 'chats', chatId, 'messages'), {
+      senderId: 'system',
+      senderName: 'system',
+      senderAvatar: '',
+      text: `${name} left the group.`,
+      isSystem: true,
+      createdAt: serverTimestamp()
+    })
+
+    await updateDoc(chatRef, {
+      participants: updatedParticipants,
+      participantDetails: updatedDetails,
+      unreadCount: updatedUnread,
+      lastMessage: `${name} left the group.`,
+      lastSenderId: 'system',
+      lastMessageAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  }
+
+  // ── Rename group chat ─────────────────────────────────────────────────────
+  const renameGroup = async (chatId: string, newName: string) => {
+    if (!newName.trim()) return
+    await updateDoc(doc(db, 'chats', chatId), {
+      groupName: newName.trim(),
+      updatedAt: serverTimestamp()
+    })
+  }
+
+  // ── Delete conversation ───────────────────────────────────────────────────
+  // DM: deletes messages + chat doc for both users
+  // GC: just calls leaveGroup (removes the user only)
+  const deleteConversation = async (chatId: string, uid: string, isGroup: boolean) => {
+    if (isGroup) {
+      await leaveGroup(chatId, uid)
+      return
+    }
+    // DM: delete all messages then the chat document
+    const messagesRef = collection(db, 'chats', chatId, 'messages')
+    const messagesSnap = await getDocs(messagesRef)
+    await Promise.all(messagesSnap.docs.map(d => deleteDoc(d.ref)))
+    await deleteDoc(doc(db, 'chats', chatId))
   }
 
   return {
@@ -278,6 +441,11 @@ export const useChats = () => {
     sendMessage,
     markAsRead,
     getChatById,
-    addMemberToGroup
+    addMemberToGroup,
+    leaveGroup,
+    renameGroup,
+    deleteConversation,
+    removeMemberFromGroup,
+    transferAdmin
   }
 }

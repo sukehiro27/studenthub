@@ -25,7 +25,7 @@
       </header>
 
       <!-- ── Search DM Slideover ──────────────────────────────────────── -->
-      <USlideover side="top" :open="back" @close="back = false">
+      <USlideover side="right" :open="back" @close="back = false">
         <template #header>
           <UButton class="absolute top-4 left-0 bg-transparent active:bg-gray-200" @click="back = false">
             <UIcon name="i-lucide-arrow-left" class="text-gray-700 dark:text-white w-6 h-6" />
@@ -69,15 +69,24 @@
         </template>
         <template #body>
           <div class="flex flex-col gap-4 p-2">
-            <UInput v-model="groupName" placeholder="Group name..." size="lg" />
-            <UInput
-              v-model="groupSearchTerm"
-              placeholder="Search users to add..."
-              size="lg"
-            />
+            <div class="flex flex-col gap-1">
+              <p class="text-sm dark:text-white">Input Group Name</p>
+              <UInput v-model="groupName" style="border-radius: 20px;" color="secondary" placeholder="Group name..." size="lg" />
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <p class="text-sm dark:text-white">Add Members</p>
+              <UInput
+                v-model="groupSearchTerm"
+                style="border-radius: 20px;"
+                color="secondary"
+                placeholder="Search users to add..."
+                size="lg"
+              />
+            </div>
 
             <!-- Selected members -->
-            <div v-if="selectedMembers.length" class="flex flex-wrap gap-2">
+            <div v-if="selectedMembers.length" class="flex  gap-2">
               <div
                 v-for="m in selectedMembers"
                 :key="m.uid"
@@ -106,10 +115,12 @@
         </template>
         <template #footer>
           <div class="flex gap-2 justify-end">
-            <UButton variant="ghost" @click="showGroupModal = false">Cancel</UButton>
+            <UButton variant="ghost" class="text-red-500 hover:bg-gray-200 dark:hover:bg-gray-800" @click="showGroupModal = false">Cancel</UButton>
             <UButton
               :disabled="selectedMembers.length < 1 || !groupName.trim() || creatingGroup"
               :loading="creatingGroup"
+              color="secondary"
+              class="text-white hover:bg-gray-200 dark:hover:bg-blue-200"
               @click="handleCreateGroup"
             >
               Create Group
@@ -201,9 +212,9 @@
         <UFooter class="bg-white dark:bg-gray-900 border-0 h-13">
           <div class="container mx-auto">
             <div class="flex justify-around items-center absolute bottom-2 left-0 w-full">
-              <UButton to="/home" icon="i-lucide-home" :class="isActive('/home') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent active:bg-gray-200" />
+              <UButton to="/home" icon="i-lucide-home" :class="isActive('/home') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" />
               <div class="relative">
-                <UButton to="/messages" icon="i-lucide-message-circle" :class="isActive('/messages') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent active:bg-gray-200" />
+                <UButton to="/messages" icon="i-lucide-message-circle" :class="isActive('/messages') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" />
                 <span v-if="unreadChatsCount > 0" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
                   {{ unreadChatsCount > 9 ? '9+' : unreadChatsCount }}
                 </span>
@@ -211,11 +222,11 @@
               <div><NotificationPanel /></div>
               <div>
                 <USlideover side="right" :open="menu" @close="menu = false">
-                  <UButton icon="i-lucide-user-round" class="p-2 text-gray-700 bg-transparent active:bg-gray-200" @click="menu = true" />
+                  <UButton icon="i-lucide-user-round" class="p-2 text-gray-700 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="menu = true" />
                   <template #header>
                     <div class="flex items-center justify-center py-2">
                       <h2 class="text-xl font-bold text-center">User Menu</h2>
-                      <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200" @click="menu = false">
+                      <UButton class="absolute top-5.5 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="menu = false">
                         <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
                       </UButton>
                     </div>
@@ -226,20 +237,20 @@
                       <p class="text-center text-xl mb-4"><span class="font-bold">{{ userName }}</span></p>
                     </div>
                     <div class="p-4 flex flex-col items-start gap-3 w-full">
-                      <UButton :to="`/profile/${user?.uid}`" class="w-full bg-transparent text-lg">
+                      <UButton :to="`/profile/${user?.uid}`" class="w-full bg-transparent text-lg text-gray-600 hover:bg-gray-200 dark:hover:bg-gray-800">
                         <UIcon name="i-lucide-user" class="mr-2" />View Profile
                       </UButton>
-                      <UButton to="/settings" class="w-full bg-transparent text-lg">
+                      <UButton to="/settings" class="w-full bg-transparent text-lg text-gray-600 hover:bg-gray-200 dark:hover:bg-gray-800">
                         <UIcon name="i-lucide-settings" class="mr-2" />Settings
                       </UButton>
                       <div class="w-full flex justify-between">
-                        <span class="mx-2.5 text-lg"><UIcon name="i-lucide-moon" class="mr-2" />Dark Mode</span>
+                        <span class="mx-2.5 text-lg"><UIcon name="i-lucide-moon" class="mr-4" />Dark Mode</span>
                         <UColorModeSwitch color="secondary" size="lg" />
                       </div>
-                      <UButton to="/help" class="w-full bg-transparent text-lg">
+                      <UButton to="/help" class="w-full bg-transparent text-lg text-gray-600 hover:bg-gray-200 dark:hover:bg-gray-800">
                         <UIcon name="i-lucide-help-circle" class="mr-2" />Help & Support
                       </UButton>
-                      <UButton class="w-full bg-transparent text-lg text-red-600" @click="handleLogout">
+                      <UButton class="w-full bg-transparent text-lg text-red-600 hover:bg-gray-200 dark:hover:bg-gray-800" @click="handleLogout">
                         <UIcon name="i-lucide-log-out" class="mr-2" />Logout
                       </UButton>
                     </div>
@@ -346,7 +357,7 @@ const handleCreateGroup = async () => {
       ...selectedMembers.value.map((m: UserSearchResult) => ({ uid: m.uid, displayName: m.displayName, photoURL: m.photoURL || '' }))
     ]
 
-    const chatId = await createGroupChat(members, groupName.value.trim())
+    const chatId = await createGroupChat(members, groupName.value.trim(), user.value.uid)
 
     groupName.value = ''
     selectedMembers.value = []
