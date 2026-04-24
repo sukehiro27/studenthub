@@ -7,7 +7,7 @@ export default defineNuxtConfig({
   css: ['~/assets/main.css'],
 
   app: {
-    baseURL: '/landing-page',
+    baseURL: '/',
     head: {
       title: 'Kizuna',
       meta: [
