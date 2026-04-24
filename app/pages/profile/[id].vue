@@ -185,7 +185,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useFirebaseAuth } from '@/composables/useFirebaseAuth'
-import { doc, getDoc } from 'firebase/firestore'
+import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { db } from '@/composables/usefirebase'
 import { useNotifications } from '@/composables/useNotifications'
 import { useFollowersWithFollowBack } from '@/composables/useFollowersWithFollowBack'
@@ -296,6 +296,27 @@ const goBack = () => router.back()
 onMounted(async () => {
   await fectchProfile();
   await fetchCurrentUser();
+
+  if (user.value?.uid && isOwnProfile.value) {
+    const userRef = doc(db, 'users', user.value.uid)
+    const snap = await getDoc(userRef)
+    if (snap.exists()) {
+      const data = snap.data()
+      const needsPatch = !data.userId || !data.displayName || !data.photoURL
+
+      if (needsPatch) {
+        await setDoc(userRef, {
+          userId: user.value.uid,
+          displayName: user.value.displayName || data.displayName || '',
+          displayName_lowercase: (user.value.displayName || data.displayName || '').toLowerCase(),
+          photoURL: user.value.photoURL || data.photoURL || '',
+        }, { merge: true })  // merge: true para hindi mabura ang ibang fields
+
+        await fectchProfile() // i-reload para makita agad
+        console.log('User patched')
+      }
+    }
+  }
 
   if (route.params.id && user.value?.uid) {
     fetchUserPosts(route.params.id as string, user.value?.uid);
