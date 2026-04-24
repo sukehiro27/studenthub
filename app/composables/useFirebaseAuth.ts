@@ -1,4 +1,4 @@
-import { getAuth, onAuthStateChanged, type Auth, type User, signOut, updatePassword, updateEmail, EmailAuthProvider, reauthenticateWithCredential  } from 'firebase/auth'
+import { getAuth, onAuthStateChanged, type Auth, type User, signOut, updatePassword, updateEmail, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
 import { ref } from 'vue'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { db } from './usefirebase'
@@ -24,26 +24,10 @@ export function useFirebaseAuth() {
   if (!app) app = initializeApp(firebaseConfig)
   if (!auth) auth = getAuth(app)
 
-  onAuthStateChanged(auth, async (firebaseUser) => {
+  // ✅ Tinanggal na ang setDoc dito — ginagawa na sa register.vue
+  // Pero kailangan pa rin ang onAuthStateChanged para ma-track ang user state
+  onAuthStateChanged(auth, (firebaseUser) => {
     user.value = firebaseUser
-
-    if (firebaseUser) {
-      const userRef = doc(db, "users", firebaseUser.uid)
-      const snap = await getDoc(userRef)
-      if (!snap.exists()) {
-          const displayName = user.value?.displayName || "";
-          await setDoc(userRef, {
-            displayName,
-            displayName_lowercase: displayName.toLowerCase(),
-            photoURL: user.value?.photoURL || "",
-            bio: "",
-            followers: [],
-            following: [],
-          })
-        console.log("New user document created in Firestore ✅")
-      }
-    }
-
   })
 
   const logout = async () => {
@@ -60,7 +44,7 @@ export function useFirebaseAuth() {
     try {
       const credential = EmailAuthProvider.credential(user.email!, currentPassword)
       await reauthenticateWithCredential(user, credential)
-      await updatePassword(user, newPassword) 
+      await updatePassword(user, newPassword)
       return true
     } catch (error) {
       console.log(error)
@@ -76,10 +60,9 @@ export function useFirebaseAuth() {
     try {
       const credential = EmailAuthProvider.credential(user.email!, currentPassword)
       await reauthenticateWithCredential(user, credential)
-      await updateEmail(user, newEmail) 
+      await updateEmail(user, newEmail)
       return true
-    }
-    catch (error) {
+    } catch (error) {
       console.log(error)
       return false
     }
@@ -94,11 +77,10 @@ export function useFirebaseAuth() {
     if (!auth) return false
     const currentUser = auth.currentUser
     if (!currentUser) return false
-    
-    try {
-      const userRef = doc(db, "users", currentUser.uid)
-      await setDoc(userRef, { privacy: privacy }, { merge: true })
 
+    try {
+      const userRef = doc(db, 'users', currentUser.uid)
+      await setDoc(userRef, { privacy }, { merge: true })
       return true
     } catch (error) {
       console.log(error)
@@ -107,16 +89,15 @@ export function useFirebaseAuth() {
   }
 
   const loadPrivacy = async () => {
-    if(!auth) return
+    if (!auth) return
     const currentUser = auth.currentUser
-    if(!currentUser) return null
+    if (!currentUser) return null
 
-    const snap = await getDoc(doc(db, "users", currentUser.uid))
-    if(!snap.exists()) return null
+    const snap = await getDoc(doc(db, 'users', currentUser.uid))
+    if (!snap.exists()) return null
 
     return snap.data().privacy
-
-  } 
+  }
 
   return {
     auth: auth!,

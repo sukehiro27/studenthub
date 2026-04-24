@@ -31,7 +31,6 @@
                     <UInput v-model="state.confirmPassword" color="secondary" type="password" class="w-full" size="lg" />
                   </UFormField>
 
-                  <!-- ── Terms & Conditions ──────────────────────────────── -->
                   <div class="flex items-center gap-2">
                     <UCheckbox v-model="agreedToTerms" color="secondary" size="lg" />
                     <span class="text-sm">
@@ -49,7 +48,6 @@
                     {{ termsError }}
                   </p>
 
-                  <!-- ── Terms Modal ─────────────────────────────────────── -->
                   <UModal v-model:open="showTermsModal" title="Terms and Conditions">
                     <template #body>
                       <div class="flex flex-col gap-3 p-2 max-h-96 overflow-y-auto text-sm text-gray-600 dark:text-gray-300">
@@ -138,7 +136,9 @@ import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { ref, reactive } from 'vue'
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth'
+import { doc, setDoc } from 'firebase/firestore'
 import { useFirebaseAuth } from '~/composables/useFirebaseAuth'
+import { db } from '~/composables/usefirebase'
 
 const schema = z.object({
   firstname: z.string().min(1, 'Firstname is required'),
@@ -164,12 +164,10 @@ const state = reactive<Partial<Schema>>({
 const toast = useToast()
 const loading = ref(false)
 
-// ── Terms & Conditions ────────────────────────────────────────────────────
 const agreedToTerms = ref(false)
 const termsError = ref('')
 const showTermsModal = ref(false)
 
-// Clicking "I Agree" inside the modal also checks the checkbox
 const acceptTerms = () => {
   agreedToTerms.value = true
   termsError.value = ''
@@ -178,9 +176,7 @@ const acceptTerms = () => {
 
 const { auth } = useFirebaseAuth()
 
-// ── Submit ────────────────────────────────────────────────────────────────
 async function onSubmit(_event: FormSubmitEvent<Schema>) {
-  // Block submission if terms not accepted
   if (!agreedToTerms.value) {
     termsError.value = 'You must agree to the Terms and Conditions to register.'
     return
@@ -190,11 +186,25 @@ async function onSubmit(_event: FormSubmitEvent<Schema>) {
   loading.value = true
 
   try {
-    const userCredential = await createUserWithEmailAndPassword(auth, state.email!, state.password!)
+    const displayName = `${state.firstname} ${state.lastname}`
+    const photoURL = `https://ui-avatars.com/api/?name=${state.firstname}+${state.lastname}&background=random&size=128`
 
-    await updateProfile(userCredential.user, {
-      displayName: `${state.firstname} ${state.lastname}`,
-      photoURL: `https://ui-avatars.com/api/?name=${state.firstname}+${state.lastname}&background=random&size=128`
+    // 1. Gumawa ng Firebase Auth account
+    const userCredential = await createUserWithEmailAndPassword(auth, state.email!, state.password!)
+    const firebaseUser = userCredential.user
+
+    // 2. I-update ang Firebase Auth profile
+    await updateProfile(firebaseUser, { displayName, photoURL })
+
+    // 3. I-save sa Firestore — DITO na, hindi sa onAuthStateChanged
+    await setDoc(doc(db, 'users', firebaseUser.uid), {
+      userId: firebaseUser.uid,
+      displayName,
+      displayName_lowercase: displayName.toLowerCase(),
+      photoURL,
+      bio: '',
+      followers: [],
+      following: [],
     })
 
     toast.add({
