@@ -54,6 +54,9 @@
     <UModal :open="showDmOptions" @close="showDmOptions = false">
       <template #header>
         <h2 class="text-lg font-bold dark:text-white">Conversation Options</h2>
+        <UButton size="sm" class="absolute top-3.5 right-0 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="showDmOptions = false">
+          <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
+        </UButton>
       </template>
       <template #body>
         <div class="flex flex-col gap-2 p-2">
