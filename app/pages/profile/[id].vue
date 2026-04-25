@@ -1,4 +1,3 @@
-
 <template>
   <div>
     <NuxtPage />
@@ -21,7 +20,7 @@
   
           <template v-else>
             <UButton class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full hover:bg-gray-200 dark:hover:bg-gray-800" :disable="isFollowing" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : isFollowedByUser ? 'Follow Back' : 'Follow' }}</UButton>
-            <UButton v-if="canMessage" class="w-full bg-gray-300 text-lg flex justify-center font-semibold rounded-full hover:bg-gray-200 dark:hover:bg-gray-800" @click="sendMessage()">Message</UButton>
+            <UButton v-if="canMessage" class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full hover:bg-gray-200 dark:hover:bg-gray-800" @click="sendMessage()">Message</UButton>
           </template>
         </div>
       </div>
@@ -148,7 +147,7 @@
                             </div>
     
     
-                            <div v-if="canComment" class="flex items-center gap-3 p-4 border-t-0 fixed bottom-0 left-0 w-full bg-white">
+                            <div v-if="canComment" class="flex items-center gap-3 p-4 border-t-0 fixed bottom-0 left-0 w-full bg-white dark:bg-gray-900">
                                 <UInput v-model="post.newComment" placeholder="Add a comment..." color="secondary" size="xl" style="border-radius: 20px;" class="w-full" @keyup.enter="addComment(post)" />
                               <UButton class="bg-transparent active:bg-gray-200" @click="addComment(post)">
                                 <UIcon name="i-lucide-send" class="text-gray-700 w-6 h-6" />
@@ -258,7 +257,7 @@ const fectchProfile = async () => {
 }
 
 const editProfile = () => router.push(`/profile/editProfile`)
-const sendMessage = () => router.push(`/messages/${user.value?.uid}`)
+const sendMessage = () => router.push(`/messages/${userId}`)
 
 const toggleFollow = async () => {
   const currentUserId = user.value?.uid;

@@ -37,6 +37,11 @@ export interface ChatParticipant {
   photoURL: string
 }
 
+export interface MessageReaction {
+  emoji: string
+  uids: string[]
+}
+
 export interface Message {
   id: string
   senderId: string
@@ -44,7 +49,16 @@ export interface Message {
   senderAvatar: string
   text: string
   createdAt: Timestamp | Date
-  isSystem?: boolean            // true for leave/join/remove notices
+  isSystem?: boolean
+  replyTo?: {
+    messageId: string
+    senderName: string
+    text: string
+    mediaUrl?: string
+  } | null
+  reactions?: MessageReaction[]
+  mediaUrl?: string
+  mediaType?: 'image' | 'video'
 }
 
 const chats = ref<Chat[]>([])
@@ -280,19 +294,32 @@ export const useChats = () => {
     senderName: string,
     senderAvatar: string,
     text: string,
-    participants: string[]
+    participants: string[],
+    options?: {
+      replyTo?: Message['replyTo']
+      mediaUrl?: string
+      mediaType?: 'image' | 'video'
+    }
   ) => {
-    if (!text.trim()) return
+    if (!text.trim() && !options?.mediaUrl) return
 
-    await addDoc(collection(db, 'chats', chatId, 'messages'), {
+    const msgData: Record<string, unknown> = {
       senderId,
       senderName,
       senderAvatar,
       text: text.trim(),
-      createdAt: serverTimestamp()
-    })
+      createdAt: serverTimestamp(),
+      reactions: [],
+    }
 
-    // Increment unreadCount for all OTHER participants
+    if (options?.replyTo) msgData.replyTo = options.replyTo
+    if (options?.mediaUrl) {
+      msgData.mediaUrl = options.mediaUrl
+      msgData.mediaType = options.mediaType ?? 'image'
+    }
+
+    await addDoc(collection(db, 'chats', chatId, 'messages'), msgData)
+
     const unreadUpdate: Record<string, number> = {}
     const chatSnap = await getDoc(doc(db, 'chats', chatId))
     const chatData = chatSnap.data() as Chat
@@ -302,8 +329,12 @@ export const useChats = () => {
       }
     })
 
+    const lastMessage = options?.mediaUrl
+      ? (options.mediaType === 'video' ? '📹 Video' : '📷 Photo')
+      : text.trim()
+
     await updateDoc(doc(db, 'chats', chatId), {
-      lastMessage: text.trim(),
+      lastMessage,
       lastSenderId: senderId,
       lastMessageAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -430,6 +461,45 @@ export const useChats = () => {
     await deleteDoc(doc(db, 'chats', chatId))
   }
 
+  // ── Toggle reaction on a message ─────────────────────────────────────────
+  const toggleReaction = async (chatId: string, messageId: string, emoji: string, uid: string) => {
+    const msgRef = doc(db, 'chats', chatId, 'messages', messageId)
+    const snap = await getDoc(msgRef)
+    if (!snap.exists()) return
+
+    const data = snap.data() as Message
+    const reactions: MessageReaction[] = data.reactions ? [...data.reactions] : []
+
+    const existing = reactions.find(r => r.emoji === emoji)
+    if (existing) {
+      if (existing.uids.includes(uid)) {
+        existing.uids = existing.uids.filter(u => u !== uid)
+        if (existing.uids.length === 0) {
+          reactions.splice(reactions.indexOf(existing), 1)
+        }
+      } else {
+        existing.uids.push(uid)
+      }
+    } else {
+      reactions.push({ emoji, uids: [uid] })
+    }
+
+    await updateDoc(msgRef, { reactions })
+  }
+
+  // ── Upload media to Firebase Storage and return download URL ─────────────
+  const uploadMedia = async (file: File, chatId: string): Promise<{ url: string; type: 'image' | 'video' }> => {
+    const { getStorage, ref: storageRef, uploadBytes, getDownloadURL } = await import('firebase/storage')
+    const storage = getStorage()
+    const ext = file.name.split('.').pop()
+    const path = `chats/${chatId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`
+    const ref = storageRef(storage, path)
+    await uploadBytes(ref, file)
+    const url = await getDownloadURL(ref)
+    const type = file.type.startsWith('video') ? 'video' : 'image'
+    return { url, type }
+  }
+
   return {
     chats,
     unreadChatsCount,
@@ -446,6 +516,8 @@ export const useChats = () => {
     renameGroup,
     deleteConversation,
     removeMemberFromGroup,
-    transferAdmin
+    transferAdmin,
+    toggleReaction,
+    uploadMedia
   }
 }

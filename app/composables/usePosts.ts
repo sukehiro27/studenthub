@@ -12,6 +12,15 @@ export interface Comment {
   createdAt: Date;
 }
 
+export interface SharedPostSnapshot {
+  id: string;
+  userId: string;
+  name: string;
+  avatar: string;
+  content: string;
+  createdAt: Date;
+}
+
 export interface Post {
   id: string;
   userId: string;
@@ -20,10 +29,13 @@ export interface Post {
   content: string;
   likes: number;
   liked: boolean;
+  shares: number;
   createdAt: Date;
   comments: Comment[];
   newComment?: string;
   privacy: 'public' | 'friends' | 'private';
+  sharedPostId?: string;
+  sharedPost?: SharedPostSnapshot | null;
 }
 
 
@@ -35,7 +47,7 @@ export function usePosts() {
     const postsQuery = query(postsCollection, orderBy("createdAt", "desc"));
     const querySnapshot = await getDocs(postsQuery);
 
-    posts.value = querySnapshot.docs.map(doc => {
+    const rawPosts = querySnapshot.docs.map(doc => {
       const data = doc.data();
       return {
         id: doc.id,
@@ -45,6 +57,7 @@ export function usePosts() {
         content: data.content,
         likes: data.likes || 0,
         createdAt: data.createdAt ? data.createdAt.toDate() : new Date(),
+        shares: data.shares || 0,
         comments: data.comments ? data.comments.map((comment: { id: string; userId: string; name: string; avatar: string; text: string; createdAt: {toDate: () => Date} }) => ({
           id: comment.id || '',
           userId: comment.userId || '',
@@ -54,9 +67,31 @@ export function usePosts() {
           createdAt: comment.createdAt ? comment.createdAt.toDate() : new Date(),
         })) : [],
         liked: data.likedBy?.includes(userId) || false,
-        privacy: data.privacy ?? 'public'
+        privacy: data.privacy ?? 'public',
+        sharedPostId: data.sharedPostId || null,
+        sharedPost: null as SharedPostSnapshot | null,
       } as Post;
     });
+
+    // Fetch shared post snapshots
+    for (const post of rawPosts) {
+      if (post.sharedPostId) {
+        const snap = await getDoc(doc(db, 'posts', post.sharedPostId));
+        if (snap.exists()) {
+          const d = snap.data();
+          post.sharedPost = {
+            id: snap.id,
+            userId: d.userId,
+            name: d.name,
+            avatar: d.avatar,
+            content: d.content,
+            createdAt: d.createdAt?.toDate?.() || new Date(),
+          };
+        }
+      }
+    }
+
+    posts.value = rawPosts;
   };
 
   let unsubscribe: (() => void) | null = null;
@@ -80,6 +115,7 @@ export function usePosts() {
           content: data.content,
           likes: data.likes || 0,
           liked: data.likedBy?.includes(currentUserId) || false,
+          shares: data.shares || 0,
           createdAt: data.createdAt ? data.createdAt.toDate() : new Date(),
           comments: [],
           privacy: data.privacy ?? 'public'
@@ -206,7 +242,7 @@ const updateComment = async (postId: string, commentId: string, newText: string)
   });
 };
 
-const getPost = async (id: string) => {
+const getPost = async (id: string): Promise<Post | null> => {
   const snap = await getDoc(doc(db, 'posts', id))
   if (!snap.exists()) return null
 
@@ -220,11 +256,52 @@ const getPost = async (id: string) => {
     content: data.content,
     likes: data.likes || 0,
     liked: false,
+    shares: data.shares || 0,
     comments: data.comments || [],
     createdAt: data.createdAt?.toDate?.() || new Date(),
-    privacy: data.privacy ?? 'public'
+    privacy: data.privacy ?? 'public',
+    sharedPostId: data.sharedPostId || null,
+    sharedPost: null as SharedPostSnapshot | null,
   }
 }
+
+const sharePost = async (
+  originalPostId: string,
+  originalOwnerId: string,
+  userId: string,
+  name: string,
+  avatar: string,
+  caption: string,
+  privacy: 'public' | 'private' | 'friends'
+) => {
+  await addDoc(collection(db, "posts"), {
+    userId,
+    name,
+    avatar,
+    content: caption,
+    likes: 0,
+    likedBy: [],
+    shares: 0,
+    privacy,
+    sharedPostId: originalPostId,
+    createdAt: serverTimestamp(),
+  });
+
+  // Increment shares count on the original post
+  await updateDoc(doc(db, "posts", originalPostId), {
+    shares: increment(1)
+  });
+
+  if (userId !== originalOwnerId) {
+    const { createNotification } = useNotifications();
+    await createNotification(originalOwnerId, 'share', {
+      fromUserId: userId,
+      fromUserName: name,
+      fromUserAvatar: avatar,
+      postId: originalPostId,
+    });
+  }
+};
 
   return {
     posts,
@@ -238,6 +315,7 @@ const getPost = async (id: string) => {
     deleteComment,
     updateComment,
     subscribeToComments,
-    getPost
+    getPost,
+    sharePost
   };
 }

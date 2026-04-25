@@ -219,7 +219,7 @@
           <!-- ── Regular message ── -->
           <div
             v-else
-            class="flex items-end gap-2"
+            class="flex items-end gap-2 group"
             :class="msg.senderId === currentUser?.uid ? 'flex-row-reverse' : 'flex-row'"
           >
             <!-- Avatar for others -->
@@ -243,6 +243,17 @@
                 {{ msg.senderName }}
               </span>
 
+              <!-- Reply preview -->
+              <div
+                v-if="msg.replyTo"
+                class="text-xs px-3 py-1.5 rounded-xl mb-0.5 border-l-2 border-blue-400 max-w-full truncate"
+                :class="msg.senderId === currentUser?.uid ? 'bg-blue-400/20 text-blue-200' : 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400'"
+              >
+                <span class="font-semibold">{{ msg.replyTo.senderName }}</span>
+                <br>
+                <span class="truncate">{{ msg.replyTo.mediaUrl ? '📷 Photo' : msg.replyTo.text }}</span>
+              </div>
+
               <!-- Bubble -->
               <div
                 class="px-4 py-2 rounded-2xl text-sm leading-relaxed break-words"
@@ -252,13 +263,77 @@
                     : 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white rounded-bl-sm'
                 "
               >
-                {{ msg.text }}
+                <!-- Media -->
+                <div v-if="msg.mediaUrl" class="mb-1">
+                  <video
+                    v-if="msg.mediaType === 'video'"
+                    :src="msg.mediaUrl"
+                    controls
+                    class="max-w-[220px] rounded-xl"
+                  />
+                  <img
+                    v-else
+                    :src="msg.mediaUrl"
+                    class="max-w-[220px] rounded-xl cursor-pointer"
+                    @click="lightboxUrl = msg.mediaUrl!"
+                  >
+                </div>
+                <span v-if="msg.text">{{ msg.text }}</span>
+              </div>
+
+              <!-- Reactions display -->
+              <div v-if="msg.reactions && msg.reactions.length" class="flex flex-wrap gap-1 px-1">
+                <button
+                  v-for="r in msg.reactions"
+                  :key="r.emoji"
+                  class="flex items-center gap-0.5 text-xs bg-gray-100 dark:bg-gray-700 rounded-full px-2 py-0.5 border"
+                  :class="r.uids.includes(currentUser?.uid || '') ? 'border-blue-400' : 'border-transparent'"
+                  @click="handleReact(msg.id, r.emoji)"
+                >
+                  {{ r.emoji }} {{ r.uids.length > 1 ? r.uids.length : '' }}
+                </button>
               </div>
 
               <!-- Timestamp -->
               <span class="text-[10px] text-gray-400 px-1">
                 {{ formatTime(msg.createdAt) }}
               </span>
+            </div>
+
+            <!-- Action buttons (reply + react) — visible on hover -->
+            <div
+              class="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity mb-5"
+              :class="msg.senderId === currentUser?.uid ? 'flex-row-reverse mr-1' : 'ml-1'"
+            >
+              <!-- Reply -->
+              <button
+                class="w-6 h-6 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-500"
+                @click="startReply(msg)"
+              >
+                <UIcon name="i-lucide-reply" class="w-3.5 h-3.5" />
+              </button>
+              <!-- React -->
+              <div class="relative">
+                <button
+                  class="w-6 h-6 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-500"
+                  @click="reactingTo = reactingTo === msg.id ? null : msg.id"
+                >
+                  <UIcon name="i-lucide-smile" class="w-3.5 h-3.5" />
+                </button>
+                <!-- Emoji picker -->
+                <div
+                  v-if="reactingTo === msg.id"
+                  class="absolute bottom-8 z-20 flex gap-1 bg-white dark:bg-gray-800 shadow-lg rounded-full px-2 py-1 border border-gray-200 dark:border-gray-700"
+                  :class="msg.senderId === currentUser?.uid ? 'right-0' : 'left-0'"
+                >
+                  <button
+                    v-for="emoji in EMOJIS"
+                    :key="emoji"
+                    class="text-lg hover:scale-125 transition-transform"
+                    @click="handleReact(msg.id, emoji)"
+                  >{{ emoji }}</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -267,7 +342,55 @@
 
     <!-- ── Input Bar ───────────────────────────────────────────────────── -->
     <div class="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 pb-safe">
+
+      <!-- Reply preview -->
+      <div v-if="replyingTo" class="flex items-center gap-2 mb-2 px-3 py-2 bg-gray-100 dark:bg-gray-800 rounded-xl">
+        <div class="flex-1 min-w-0 border-l-2 border-blue-400 pl-2">
+          <p class="text-xs font-semibold text-blue-500">{{ replyingTo.senderName }}</p>
+          <p class="text-xs text-gray-500 truncate">{{ replyingTo.mediaUrl ? '📷 Photo' : replyingTo.text }}</p>
+        </div>
+        <button class="text-gray-400 hover:text-gray-600 flex-shrink-0" @click="cancelReply">
+          <UIcon name="i-lucide-x" class="w-4 h-4" />
+        </button>
+      </div>
+
+      <!-- Media preview -->
+      <div v-if="mediaPreview" class="relative mb-2 inline-block">
+        <video
+          v-if="mediaPreview.type === 'video'"
+          :src="mediaPreview.url"
+          class="max-h-32 rounded-xl"
+          muted
+        />
+        <img
+          v-else
+          :src="mediaPreview.url"
+          class="max-h-32 rounded-xl object-cover"
+        >
+        <button
+          class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gray-700 text-white flex items-center justify-center"
+          @click="clearMedia"
+        >
+          <UIcon name="i-lucide-x" class="w-3 h-3" />
+        </button>
+      </div>
+
       <div class="flex items-end gap-2">
+        <!-- Media upload button -->
+        <button
+          class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-500"
+          @click="mediaInput?.click()"
+        >
+          <UIcon name="i-lucide-image" class="w-4 h-4" />
+        </button>
+        <input
+          ref="mediaInput"
+          type="file"
+          accept="image/*,video/*"
+          class="hidden"
+          @change="onMediaSelected"
+        >
+
         <UTextarea
           v-model="newMessage"
           placeholder="Type a message..."
@@ -280,13 +403,25 @@
         />
         <UButton
           icon="i-lucide-send"
-          :disabled="!newMessage.trim() || sending"
-          :loading="sending"
+          :disabled="(!newMessage.trim() && !mediaPreview) || sending || uploadingMedia"
+          :loading="sending || uploadingMedia"
           class="rounded-full w-8.5 h-8.5 flex-shrink-0 bg-blue-500 text-white hover:bg-blue-600 disabled:bg-gray-400 disabled:hover:bg-gray-400"
           @click="handleSend"
         />
       </div>
       <p class="text-[10px] text-gray-400 mt-1 pl-1">Enter to send</p>
+    </div>
+
+    <!-- ── Image Lightbox ─────────────────────────────────────────────── -->
+    <div
+      v-if="lightboxUrl"
+      class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center"
+      @click="lightboxUrl = null"
+    >
+      <img :src="lightboxUrl" class="max-w-full max-h-full rounded-xl object-contain" >
+      <button class="absolute top-4 right-4 text-white" @click="lightboxUrl = null">
+        <UIcon name="i-lucide-x" class="w-7 h-7" />
+      </button>
     </div>
 
   </div>
@@ -313,7 +448,9 @@ const {
   leaveGroup,
   renameGroup,
   deleteConversation,
-  removeMemberFromGroup
+  removeMemberFromGroup,
+  toggleReaction,
+  uploadMedia
 } = useChats()
 
 const chatId = computed(() => route.params.id as string)
@@ -326,6 +463,48 @@ const loadingMessages = ref(true)
 const showGroupInfo = ref(false)
 const showDmOptions = ref(false)
 const messagesContainer = ref<HTMLElement | null>(null)
+
+// ── Reply ─────────────────────────────────────────────────────────────────
+const replyingTo = ref<Message | null>(null)
+
+const startReply = (msg: Message) => {
+  replyingTo.value = msg
+}
+
+const cancelReply = () => {
+  replyingTo.value = null
+}
+
+// ── Reactions ─────────────────────────────────────────────────────────────
+const EMOJIS = ['❤️', '😂', '😮', '😢', '👍', '🔥']
+const reactingTo = ref<string | null>(null) // messageId
+
+const handleReact = async (messageId: string, emoji: string) => {
+  if (!currentUser.value?.uid) return
+  await toggleReaction(chatId.value, messageId, emoji, currentUser.value.uid)
+  reactingTo.value = null
+}
+
+// ── Media upload ──────────────────────────────────────────────────────────
+const mediaInput = ref<HTMLInputElement | null>(null)
+const mediaPreview = ref<{ url: string; type: 'image' | 'video'; file: File } | null>(null)
+const uploadingMedia = ref(false)
+
+const onMediaSelected = (e: Event) => {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  const type = file.type.startsWith('video') ? 'video' : 'image'
+  const url = URL.createObjectURL(file)
+  mediaPreview.value = { url, type, file }
+}
+
+const clearMedia = () => {
+  mediaPreview.value = null
+  if (mediaInput.value) mediaInput.value.value = ''
+}
+
+// ── Lightbox ──────────────────────────────────────────────────────────────
+const lightboxUrl = ref<string | null>(null)
 
 // ── Is current user the admin ─────────────────────────────────────────────
 const isAdmin = computed(() => chat.value?.adminId === currentUser.value?.uid)
@@ -450,21 +629,50 @@ const formatTime = (ts: Message['createdAt']) => {
 
 // ── Send message ──────────────────────────────────────────────────────────
 const handleSend = async () => {
-  if (!newMessage.value.trim() || !currentUser.value) return
+  if ((!newMessage.value.trim() && !mediaPreview.value) || !currentUser.value) return
   sending.value = true
   const text = newMessage.value
+  const reply = replyingTo.value
+  const media = mediaPreview.value
+
   newMessage.value = ''
+  replyingTo.value = null
+  mediaPreview.value = null
+  if (mediaInput.value) mediaInput.value.value = ''
+
   try {
+    let mediaUrl: string | undefined
+    let mediaType: 'image' | 'video' | undefined
+
+    if (media) {
+      uploadingMedia.value = true
+      const uploaded = await uploadMedia(media.file, chatId.value)
+      mediaUrl = uploaded.url
+      mediaType = uploaded.type
+      uploadingMedia.value = false
+    }
+
     await sendMessage(
       chatId.value,
       currentUser.value.uid,
       currentUser.value.displayName || '',
       currentUser.value.photoURL || '',
       text,
-      chat.value?.participants ?? []
+      chat.value?.participants ?? [],
+      {
+        replyTo: reply ? {
+          messageId: reply.id,
+          senderName: reply.senderName,
+          text: reply.text || '',
+          mediaUrl: reply.mediaUrl
+        } : null,
+        mediaUrl,
+        mediaType
+      }
     )
   } finally {
     sending.value = false
+    uploadingMedia.value = false
   }
 }
 

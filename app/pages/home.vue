@@ -1,4 +1,4 @@
-  <template>
+<template>
     <div>
       <NuxtPage />
       <div class="pb-14">
@@ -75,7 +75,13 @@
                 <div v-else-if="friends.length === 0" class="p-4 text-gray-400">No friends yet.</div>
                 <div v-else class="flex pb-5 gap-5 overflow-x-auto flex-nowrap scrollbar-hide">
                 <div v-for="friend in friends" :key="friend.uid" class="cursor-pointer flex flex-col" @click="goToProfile(friend.uid)">
-                    <UAvatar :alt="friend.name" :src="friend.avatar" :chip="{ inset: true }" class="w-18 h-18 shrink-0" size="3xl" />
+                    <div class="relative w-18 h-18 shrink-0">
+                      <UAvatar :alt="friend.name" :src="friend.avatar" class="w-18 h-18" size="3xl" />
+                      <span
+                        v-if="isOnline(friend.uid)"
+                        class="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-green-500 border-2 border-white dark:border-gray-900"
+                      />
+                    </div>
                   <span class="text-center text-sm font-semibold mt-1 text-gray-700 dark:text-white truncate w-20">{{ friend.name }}</span>
                 </div>
               </div>
@@ -219,12 +225,72 @@
                   </USlideover>
                 </div>
                 
-                <UButton class="bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800 dark:text-white text-gray-600">
+                <UButton class="bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800 dark:text-white text-gray-600 flex items-center gap-1" @click="openShare(post)">
                   <UIcon name="i-lucide-share" class="w-5 h-5" />
+                  <span v-if="post.shares > 0" class="text-gray-700 dark:text-white">{{ post.shares }}</span>
                 </UButton>
               </div>
             </div>
+
+            <!-- Shared Post Snapshot Card -->
+            <div v-if="post.sharedPost" class="mx-4 mb-3 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden cursor-pointer" @click="router.push(`/post/${post.sharedPost.id}`)">
+              <div class="flex items-center gap-2 p-3 bg-gray-50 dark:bg-gray-800">
+                <UAvatar class="w-7 h-7" size="lg" :alt="post.sharedPost.name" :src="post.sharedPost.avatar" />
+                <div>
+                  <p class="text-sm font-semibold text-gray-700 dark:text-white">{{ post.sharedPost.name }}</p>
+                  <p class="text-xs text-gray-400">{{ formatPostTime(post.sharedPost.createdAt) }}</p>
+                </div>
+              </div>
+              <div class="p-3 bg-gray-50 dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700">
+                <p class="text-sm text-gray-700 dark:text-gray-200 line-clamp-3">{{ post.sharedPost.content }}</p>
+              </div>
+            </div>
+            <!-- Deleted original post fallback -->
+            <div v-else-if="post.sharedPostId && !post.sharedPost" class="mx-4 mb-3 border border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-3 text-sm text-gray-400 italic">
+              Original post is no longer available.
+            </div>
           </div>
+          <!-- End v-for post -->
+
+          <!-- Share Modal (USlideover) -->
+          <USlideover v-for="post in sortedPosts" :key="'share-'+post.id" side="bottom" :open="shareModalPost?.id === post.id" @close="shareModalPost = null">
+            <template #header>
+              <div class="flex items-center justify-center py-2">
+                <h2 class="text-xl font-bold text-center">Share Post</h2>
+                <UButton class="absolute top-5.5 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="shareModalPost = null">
+                  <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
+                </UButton>
+              </div>
+            </template>
+            <template #body>
+              <!-- Preview of original post -->
+              <div class="mx-1 mb-4 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+                <div class="flex items-center gap-2 p-3 bg-gray-50 dark:bg-gray-800">
+                  <UAvatar class="w-7 h-7" size="lg" :alt="post.name" :src="post.avatar" />
+                  <div>
+                    <p class="text-sm font-semibold text-gray-700 dark:text-white">{{ post.name }}</p>
+                    <p class="text-xs text-gray-400">{{ formatPostTime(post.createdAt) }}</p>
+                  </div>
+                </div>
+                <div class="p-3 bg-gray-50 dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700">
+                  <p class="text-sm text-gray-700 dark:text-gray-200 line-clamp-3">{{ post.content }}</p>
+                </div>
+              </div>
+
+              <UTextarea v-model="shareCaption" placeholder="Say something about this..." :rows="3" class="w-full mb-4" color="secondary" />
+
+              <div class="p-3 mb-4">
+                <h3 class="text-sm font-semibold mb-2 text-gray-600 dark:text-white">Privacy</h3>
+                <div class="flex flex-col gap-2">
+                  <label class="flex items-center gap-2 text-gray-700 dark:text-white"><input v-model="sharePrivacy" type="radio" value="public"> Public</label>
+                  <label class="flex items-center gap-2 text-gray-700 dark:text-white"><input v-model="sharePrivacy" type="radio" value="friends"> Friends</label>
+                  <label class="flex items-center gap-2 text-gray-700 dark:text-white"><input v-model="sharePrivacy" type="radio" value="private"> Only Me</label>
+                </div>
+              </div>
+
+              <UButton class="w-full h-10 rounded-full bg-blue-500 text-white font-semibold hover:bg-blue-600" :loading="sharing" @click="handleShare(post)">Share Now</UButton>
+            </template>
+          </USlideover>
 
           <div class="fixed bottom-0 left-0 w-full">
             <UFooter class="bg-white dark:bg-gray-900 border-0 h-13">
@@ -288,6 +354,7 @@
   import { useFriends } from '@/composables/useFriends'
   import { useNotifications } from '@/composables/useNotifications'
   import { useFollowersWithFollowBack } from '@/composables/useFollowersWithFollowBack'
+  import { usePresence } from '@/composables/usePresence'
   import { db } from '@/composables/usefirebase'
   import { doc, getDoc } from 'firebase/firestore'
   import { useChats } from '@/composables/useChats'
@@ -323,10 +390,13 @@
     content: string
     liked: boolean
     likes: number
+    shares: number
     comments?: Comment[]
     newComment?: string
     createdAt: Date
     privacy: 'public' | 'friends' | 'private'
+    sharedPostId?: string | null
+    sharedPost?: { id: string; userId: string; name: string; avatar: string; content: string; createdAt: Date } | null
   }
 
   const { friends, loading: friendsLoading, error: friendsError, fetchFriends } = useFriends(true)
@@ -386,6 +456,25 @@
   })
 
   const { user, logout } = useFirebaseAuth()
+
+  // Presence
+  const { startPresence, stopPresence, watchUsers, isOnline } = usePresence()
+  let stopWatchingFriends: (() => void) | null = null
+
+  watch(user, (u) => {
+    if (u?.uid) {
+      startPresence()
+    } else {
+      stopPresence()
+    }
+  }, { immediate: true })
+
+  watch(friends, (newFriends) => {
+    if (stopWatchingFriends) stopWatchingFriends()
+    if (newFriends.length) {
+      stopWatchingFriends = watchUsers(newFriends.map(f => f.uid))
+    }
+  })
 
   watch(user, async (newUser) => {
     if (newUser?.uid) {
@@ -456,7 +545,8 @@
      deletePost,
      updatePost,
      deleteComment,
-     updateComment} = usePosts()
+     updateComment,
+     sharePost} = usePosts()
 
   onMounted(async () => {
     fetchFriends()
@@ -467,6 +557,38 @@
     await fetchPosts("");
     }
   });
+
+  // Share post state
+  const shareModalPost = ref<Post | null>(null)
+  const shareCaption = ref('')
+  const sharePrivacy = ref<'public' | 'friends' | 'private'>('public')
+  const sharing = ref(false)
+
+  const openShare = (post: Post) => {
+    shareModalPost.value = post
+    shareCaption.value = ''
+    sharePrivacy.value = 'public'
+  }
+
+  const handleShare = async (post: Post) => {
+    if (!user.value?.uid) return
+    sharing.value = true
+    try {
+      await sharePost(
+        post.sharedPostId || post.id,
+        post.sharedPost?.userId || post.userId,
+        user.value.uid,
+        user.value.displayName || '',
+        user.value.photoURL || '',
+        shareCaption.value,
+        sharePrivacy.value
+      )
+      shareModalPost.value = null
+      await fetchPosts(user.value.uid)
+    } finally {
+      sharing.value = false
+    }
+  }
 
   const openComments = async (post: Post) => {
     activePost.value = post.id

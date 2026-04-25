@@ -9,7 +9,7 @@ export interface AppNotification {
   fromUserId: string
   fromUserName: string
   fromUserAvatar?: string
-  type: 'like' | 'comment' | 'follow' | 'commentId'
+  type: 'like' | 'comment' | 'follow' | 'commentId' | 'share'
   postId?: string
   content?: string
   commentId?: string
@@ -66,7 +66,7 @@ export function useNotifications() {
 
   const createNotification = async (
     toUserId: string,
-    type: 'like' | 'comment' | 'follow',
+    type: 'like' | 'comment' | 'follow' | 'share',
     data: {
       fromUserId: string
       fromUserName: string
