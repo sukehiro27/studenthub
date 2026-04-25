@@ -146,13 +146,11 @@
                               </div>
                             </div>
     
-    
                             <div v-if="canComment" class="flex items-center gap-3 p-4 border-t-0 fixed bottom-0 left-0 w-full bg-white dark:bg-gray-900">
                                 <UInput v-model="post.newComment" placeholder="Add a comment..." color="secondary" size="xl" style="border-radius: 20px;" class="w-full" @keyup.enter="addComment(post)" />
                               <UButton class="bg-transparent active:bg-gray-200" @click="addComment(post)">
                                 <UIcon name="i-lucide-send" class="text-gray-700 w-6 h-6" />
                               </UButton>
-                              
                             </div>
                             <div v-else class="text-gray-400 text-center p-4 border-t-0 fixed bottom-0 left-0 w-full">
                               <p>No one can comment on this post.</p>
@@ -161,10 +159,28 @@
                         </template>
                       </USlideover>
                     </div>
-                    <UButton class="bg-transparent active:bg-gray-200 hover:bg-gray-200 dark:hover:bg-gray-800">
+                    <UButton class="bg-transparent active:bg-gray-200 hover:bg-gray-200 dark:hover:bg-gray-800 flex items-center gap-1">
                       <UIcon name="i-lucide-share" class="text-gray-600 dark:text-white w-5 h-5" />
+                      <span v-if="post.shares > 0" class="text-gray-700 dark:text-white text-sm">{{ post.shares }}</span>
                     </UButton>
                   </div>
+                </div>
+
+                <!-- Shared Post Snapshot Card -->
+                <div v-if="post.sharedPost" class="mx-4 mb-3 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden cursor-pointer" @click="router.push(`/post/${post.sharedPost.id}`)">
+                  <div class="flex items-center gap-2 p-3 bg-gray-50 dark:bg-gray-800">
+                    <UAvatar class="w-7 h-7" size="lg" :alt="post.sharedPost.name" :src="post.sharedPost.avatar" />
+                    <div>
+                      <p class="text-sm font-semibold text-gray-700 dark:text-white">{{ post.sharedPost.name }}</p>
+                      <p class="text-xs text-gray-400">{{ formatPostTime(post.sharedPost.createdAt) }}</p>
+                    </div>
+                  </div>
+                  <div class="p-3 bg-gray-50 dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700">
+                    <p class="text-sm text-gray-700 dark:text-gray-200 line-clamp-3">{{ post.sharedPost.content }}</p>
+                  </div>
+                </div>
+                <div v-else-if="post.sharedPostId && !post.sharedPost" class="mx-4 mb-3 border border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-3 text-sm text-gray-400 italic">
+                  Original post is no longer available.
                 </div>
               </div>
             </div>
@@ -181,14 +197,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, computed, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useFirebaseAuth } from '@/composables/useFirebaseAuth'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { db } from '@/composables/usefirebase'
 import { useNotifications } from '@/composables/useNotifications'
 import { useFollowersWithFollowBack } from '@/composables/useFollowersWithFollowBack'
 import { usePosts } from '@/composables/usePosts'
+import { useChats } from '@/composables/useChats'
 
 const { user } = useFirebaseAuth()
 const router = useRouter()
@@ -196,6 +213,7 @@ const route = useRoute()
 const { posts, fetchUserPosts, incrementLikes, addCommentToPost, subscribeToComments, deletePost, updatePost, deleteComment, updateComment } = usePosts()
 const { createNotification } = useNotifications()
 const { followUser, unfollowUser } = useFollowersWithFollowBack()
+const { getOrCreateChat } = useChats()
 const editedPrivacy = ref<'public' | 'friends' | 'private'>('public')
 
 const userId = route.params.id as string
@@ -224,6 +242,23 @@ interface Comment {
     createdAt: Date
     text: string
   }
+
+interface Post {
+  id: string
+  userId: string
+  name: string
+  avatar: string
+  content: string
+  liked: boolean
+  likes: number
+  shares: number
+  comments: Comment[]
+  newComment?: string
+  createdAt: Date
+  privacy: 'public' | 'friends' | 'private'
+  sharedPostId?: string | null
+  sharedPost?: { id: string; userId: string; name: string; avatar: string; content: string; createdAt: Date } | null
+}
 
 const isOwnProfile = computed(() => user.value?.uid === profileUser.value.uid )
 
@@ -257,7 +292,21 @@ const fectchProfile = async () => {
 }
 
 const editProfile = () => router.push(`/profile/editProfile`)
-const sendMessage = () => router.push(`/messages/${userId}`)
+
+const sendMessage = async () => {
+  if (!user.value?.uid) return
+  const targetSnap = await getDoc(doc(db, 'users', userId))
+  const targetData = targetSnap.exists() ? targetSnap.data() : {}
+  const chatId = await getOrCreateChat(
+    user.value.uid,
+    user.value.displayName || '',
+    user.value.photoURL || '',
+    userId,
+    targetData.displayName || '',
+    targetData.photoURL || ''
+  )
+  router.push(`/messages/${chatId}`)
+}
 
 const toggleFollow = async () => {
   const currentUserId = user.value?.uid;

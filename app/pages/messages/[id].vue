@@ -496,6 +496,14 @@ const uploadingMedia = ref(false)
 const onMediaSelected = (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (!file) return
+
+  const MAX_MB = 10
+  if (file.size > MAX_MB * 1024 * 1024) {
+    alert(`File is too large. Maximum allowed size is ${MAX_MB}MB.`)
+    if (mediaInput.value) mediaInput.value.value = ''
+    return
+  }
+
   const type = file.type.startsWith('video') ? 'video' : 'image'
   const url = URL.createObjectURL(file)
   mediaPreview.value = { url, type, file }
@@ -663,14 +671,15 @@ const handleSend = async () => {
       text,
       chat.value?.participants ?? [],
       {
-        replyTo: reply ? {
-          messageId: reply.id,
-          senderName: reply.senderName,
-          text: reply.text || '',
-          mediaUrl: reply.mediaUrl
-        } : null,
-        mediaUrl,
-        mediaType
+        ...(reply ? {
+          replyTo: {
+            messageId: reply.id,
+            senderName: reply.senderName,
+            text: reply.text || '',
+            ...(reply.mediaUrl ? { mediaUrl: reply.mediaUrl } : {})
+          }
+        } : {}),
+        ...(mediaUrl ? { mediaUrl, mediaType } : {})
       }
     )
   } finally {

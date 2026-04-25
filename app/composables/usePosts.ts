@@ -104,11 +104,11 @@ export function usePosts() {
     }
     const postsCollection = collection(db, "posts");
     const postsQuery = query(postsCollection, where("userId", "==", profileUser), orderBy("createdAt", "desc"));
-    unsubscribe = onSnapshot(postsQuery, (querySnapshot) => {
-      posts.value = querySnapshot.docs.map(doc => {
-        const data = doc.data();
+    unsubscribe = onSnapshot(postsQuery, async (querySnapshot) => {
+      const rawPosts = querySnapshot.docs.map(docSnap => {
+        const data = docSnap.data();
         return {
-          id: doc.id,
+          id: docSnap.id,
           userId: data.userId,
           name: data.name,
           avatar: data.avatar,
@@ -118,9 +118,31 @@ export function usePosts() {
           shares: data.shares || 0,
           createdAt: data.createdAt ? data.createdAt.toDate() : new Date(),
           comments: [],
-          privacy: data.privacy ?? 'public'
+          privacy: data.privacy ?? 'public',
+          sharedPostId: data.sharedPostId || null,
+          sharedPost: null as SharedPostSnapshot | null,
         } as Post;
       });
+
+      // Fetch sharedPost snapshots
+      for (const post of rawPosts) {
+        if (post.sharedPostId) {
+          const snap = await getDoc(doc(db, 'posts', post.sharedPostId));
+          if (snap.exists()) {
+            const d = snap.data();
+            post.sharedPost = {
+              id: snap.id,
+              userId: d.userId,
+              name: d.name,
+              avatar: d.avatar,
+              content: d.content,
+              createdAt: d.createdAt?.toDate?.() || new Date(),
+            };
+          }
+        }
+      }
+
+      posts.value = rawPosts;
     });
   }
 

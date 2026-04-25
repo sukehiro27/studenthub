@@ -14,6 +14,7 @@ import {
   where,
   type Timestamp
 } from 'firebase/firestore'
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage'
 import { db } from '@/composables/usefirebase'
 
 export interface Chat {
@@ -197,7 +198,7 @@ export const useChats = () => {
     const snap = await getDoc(chatRef)
     if (!snap.exists()) return { success: false, error: 'Chat not found.' }
 
-    const data = snap.data() as Chat
+    const data = snap.data()! as Chat
 
     // Only admin can remove members
     if (data.adminId !== adminUid) {
@@ -250,7 +251,7 @@ export const useChats = () => {
     const snap = await getDoc(chatRef)
     if (!snap.exists()) return { success: false, error: 'Chat not found.' }
 
-    const data = snap.data() as Chat
+    const data = snap.data()! as Chat
 
     if (data.adminId !== currentAdminUid) {
       return { success: false, error: 'Only the current admin can transfer admin.' }
@@ -322,7 +323,7 @@ export const useChats = () => {
 
     const unreadUpdate: Record<string, number> = {}
     const chatSnap = await getDoc(doc(db, 'chats', chatId))
-    const chatData = chatSnap.data() as Chat
+    const chatData = chatSnap.data()! as Chat
     participants.forEach(uid => {
       if (uid !== senderId) {
         unreadUpdate[`unreadCount.${uid}`] = (chatData.unreadCount?.[uid] ?? 0) + 1
@@ -358,7 +359,7 @@ export const useChats = () => {
     const snap = await getDoc(chatRef)
     if (!snap.exists()) return
 
-    const data = snap.data() as Chat
+    const data = snap.data()! as Chat
     if (data.participants.includes(newMember.uid)) return // already a member
 
     const updatedParticipants = [...data.participants, newMember.uid]
@@ -404,7 +405,7 @@ export const useChats = () => {
     const snap = await getDoc(chatRef)
     if (!snap.exists()) return
 
-    const data = snap.data() as Chat
+    const data = snap.data()! as Chat
     const name = displayName || data.participantDetails?.[uid]?.displayName || 'Someone'
     const updatedParticipants = data.participants.filter(p => p !== uid)
     const { [uid]: _removedDetail, ...updatedDetails } = data.participantDetails
@@ -467,36 +468,44 @@ export const useChats = () => {
     const snap = await getDoc(msgRef)
     if (!snap.exists()) return
 
-    const data = snap.data() as Message
-    const reactions: MessageReaction[] = data.reactions ? [...data.reactions] : []
+    const data = snap.data()! as Message
+    // Deep clone
+    let reactions: MessageReaction[] = (data.reactions || []).map(r => ({
+      emoji: r.emoji,
+      uids: [...r.uids]
+    }))
 
-    const existing = reactions.find(r => r.emoji === emoji)
-    if (existing) {
-      if (existing.uids.includes(uid)) {
-        existing.uids = existing.uids.filter(u => u !== uid)
-        if (existing.uids.length === 0) {
-          reactions.splice(reactions.indexOf(existing), 1)
-        }
-      } else {
+    // Remove user from ALL existing reactions first (one reaction per user rule)
+    reactions = reactions
+      .map(r => ({ ...r, uids: r.uids.filter(u => u !== uid) }))
+      .filter(r => r.uids.length > 0)
+
+    // Check if user was already on this emoji (meaning they tapped same one = toggle off)
+    const wasOnThisEmoji = (data.reactions || []).find(r => r.emoji === emoji)?.uids.includes(uid)
+
+    if (!wasOnThisEmoji) {
+      // Add to new emoji
+      const existing = reactions.find(r => r.emoji === emoji)
+      if (existing) {
         existing.uids.push(uid)
+      } else {
+        reactions.push({ emoji, uids: [uid] })
       }
-    } else {
-      reactions.push({ emoji, uids: [uid] })
     }
+    // else: already removed above = toggle off
 
     await updateDoc(msgRef, { reactions })
   }
 
   // ── Upload media to Firebase Storage and return download URL ─────────────
   const uploadMedia = async (file: File, chatId: string): Promise<{ url: string; type: 'image' | 'video' }> => {
-    const { getStorage, ref: storageRef, uploadBytes, getDownloadURL } = await import('firebase/storage')
     const storage = getStorage()
     const ext = file.name.split('.').pop()
     const path = `chats/${chatId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`
-    const ref = storageRef(storage, path)
-    await uploadBytes(ref, file)
-    const url = await getDownloadURL(ref)
-    const type = file.type.startsWith('video') ? 'video' : 'image'
+    const fileRef = storageRef(storage, path)
+    await uploadBytes(fileRef, file)
+    const url = await getDownloadURL(fileRef)
+    const type: 'image' | 'video' = file.type.startsWith('video') ? 'video' : 'image'
     return { url, type }
   }
 
