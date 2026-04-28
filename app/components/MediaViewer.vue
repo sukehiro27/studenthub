@@ -4,7 +4,7 @@
     <Transition name="fade">
       <div
         v-if="modelValue"
-        class="fixed inset-10 z-50 bg-black rounded-lg flex flex-col"
+        :class="['fixed z-50 bg-black flex flex-col', isFullscreen ? 'inset-0' : 'inset-10 rounded-lg']"
         @click.self="close"
       >
         <!-- Header -->
@@ -31,16 +31,17 @@
           <img
             v-if="type === 'image'"
             :src="src"
-            class="sm:max-w-150 max-w-full max-h-full object-contain select-none"
+            class="sm:max-w-150 max-w-full max-h-full object-contain select-none cursor-pointer"
             draggable="false"
+            @click="isFullscreen = !isFullscreen"
           >
           <video
             v-else-if="type === 'video'"
             :src="src"
             controls
             autoplay
-            class="sm:max-w-150 max-w-full max-h-full"
-            @click.stop
+            class="sm:max-w-150 max-w-full max-h-full cursor-pointer"
+            @click="isFullscreen = !isFullscreen; $event.stopPropagation()"
           />
         </div>
 
@@ -76,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { watch, onMounted, onUnmounted } from 'vue'
+import { watch, onMounted, onUnmounted, ref } from 'vue'
 
 const { modelValue, src, type, avatar, userName, caption } = defineProps<{
   modelValue: boolean
@@ -87,6 +88,8 @@ const { modelValue, src, type, avatar, userName, caption } = defineProps<{
   caption: string
 }>()
 
+const isFullscreen = ref(false)
+
 const emit = defineEmits<{
   'update:modelValue': [val: boolean]
   'avatar-click': []
@@ -95,7 +98,10 @@ const emit = defineEmits<{
   'share': []
 }>()
 
-const close = () => emit('update:modelValue', false)
+const close = () => {
+  isFullscreen.value = false
+  emit('update:modelValue', false)
+}
 const onAvatarClick = () => {
   close()
   emit('avatar-click')
