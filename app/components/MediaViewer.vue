@@ -4,7 +4,7 @@
     <Transition name="fade">
       <div
         v-if="modelValue"
-        :class="['fixed z-50 bg-black flex flex-col', isFullscreen ? 'inset-0' : 'inset-10 rounded-lg']"
+        :class="['fixed z-50 bg-black flex flex-col', isFullscreen ? 'inset-0' : 'inset-0 rounded-lg']"
         @click.self="close"
       >
         <!-- Header -->
