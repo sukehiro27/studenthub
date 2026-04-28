@@ -36,6 +36,9 @@ export interface Post {
   privacy: 'public' | 'friends' | 'private';
   sharedPostId?: string;
   sharedPost?: SharedPostSnapshot | null;
+  mediaUrl?: string | null;
+  mediaType?: 'image' | 'video' | null;
+  postType?: string | null;
 }
 
 
@@ -70,6 +73,9 @@ export function usePosts() {
         privacy: data.privacy ?? 'public',
         sharedPostId: data.sharedPostId || null,
         sharedPost: null as SharedPostSnapshot | null,
+        mediaUrl: data.mediaUrl || null,
+        mediaType: data.mediaType || null,
+        postType: data.postType || null,
       } as Post;
     });
 
@@ -121,6 +127,9 @@ export function usePosts() {
           privacy: data.privacy ?? 'public',
           sharedPostId: data.sharedPostId || null,
           sharedPost: null as SharedPostSnapshot | null,
+          mediaUrl: data.mediaUrl || null,
+          mediaType: data.mediaType || null,
+          postType: data.postType || null,
         } as Post;
       });
 
@@ -170,7 +179,7 @@ export function usePosts() {
   });
 };
 
-  const createPost = async (userId: string, name: string, avatar: string, content: string, privacy: 'public' | 'private' | 'friends') => {
+  const createPost = async (userId: string, name: string, avatar: string, content: string, privacy: 'public' | 'private' | 'friends', mediaUrl?: string | null, mediaType?: 'image' | 'video' | null) => {
     await addDoc(collection(db, "posts"), {
       userId,
       name,
@@ -179,6 +188,7 @@ export function usePosts() {
       likes: 0,
       likedBy: [],
       privacy,
+      ...(mediaUrl ? { mediaUrl, mediaType } : {}),
       createdAt: serverTimestamp(),
     });
   };

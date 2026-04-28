@@ -56,8 +56,26 @@
     
                 </div>
                 <div class="p-2">
-                  <p v-if="editingPost?.id !== post.id" class="text-gray-700 dark:text-white mb-2 mx-3">{{ post.content }}</p>
-    
+                  <div v-if="editingPost?.id !== post.id">
+                    <p v-if="post.content" class="text-gray-700 dark:text-white mb-2 mx-3">{{ post.content }}</p>
+        
+                    <!-- Media display -->
+                    <div v-if="post.mediaUrl" class="mx-3 mb-2 rounded-xl overflow-hidden border border-gray-100 dark:border-gray-700 bg-transparent">
+                      <img
+                        v-if="post.mediaType === 'image'"
+                        :src="post.mediaUrl"
+                        class="w-full max-h-[500px] object-contain cursor-pointer"
+                        @click="openViewer(post.mediaUrl, 'image', post)"
+                      >
+                      <video
+                        v-else
+                        :src="post.mediaUrl"
+                        controls
+                        class="w-full max-h-[500px]"
+                      />
+                    </div>
+                  </div>
+
                   <div v-else class="flex flex-col gap 2">
 
                     <div class="p-4">
@@ -193,6 +211,20 @@
     <div v-else class="text-center p-10 text-gray-400">
       <p>This profile is private.</p>
     </div>
+
+    <!-- Fullscreen Media Viewer -->
+    <MediaViewer
+      v-if="viewerPost"
+      v-model="viewerOpen"
+      :src="viewerSrc"
+      :type="viewerType"
+      :avatar="viewerPost.avatar"
+      :user-name="viewerPost.name"
+      :caption="viewerPost.content"
+      @like="handleLike(viewerPost)"
+      @comment="handleComment(viewerPost)"
+      @share="handleShare(viewerPost)"
+    />
   </div>
 </template>
 
@@ -206,6 +238,7 @@ import { useNotifications } from '@/composables/useNotifications'
 import { useFollowersWithFollowBack } from '@/composables/useFollowersWithFollowBack'
 import { usePosts } from '@/composables/usePosts'
 import { useChats } from '@/composables/useChats'
+import MediaViewer from '@/components/MediaViewer.vue'
 
 const { user } = useFirebaseAuth()
 const router = useRouter()
@@ -215,6 +248,12 @@ const { createNotification } = useNotifications()
 const { followUser, unfollowUser } = useFollowersWithFollowBack()
 const { getOrCreateChat } = useChats()
 const editedPrivacy = ref<'public' | 'friends' | 'private'>('public')
+
+// Fullscreen viewer
+const viewerOpen = ref(false)
+const viewerSrc = ref('')
+const viewerType = ref<'image' | 'video'>('image')
+const viewerPost = ref<Post | null>(null)
 
 const userId = route.params.id as string
 
@@ -340,6 +379,13 @@ const fetchCurrentUser = async () => {
 }
 
 const goBack = () => router.back()
+
+const openViewer = (src: string, type: 'image' | 'video', post: Post) => {
+  viewerSrc.value = src
+  viewerType.value = type
+  viewerPost.value = post
+  viewerOpen.value = true
+}
 
 onMounted(async () => {
   await fectchProfile();
@@ -475,6 +521,30 @@ const startEditComment = (comment: Comment) => {
 const cancelCommentEdit = () => {
   editingCommentId.value = null
   editedCommentText.value = ''
+}
+
+const handleLike = async (post: Post) => {
+  if (!user.value?.uid) return
+  const incrementValue = post.liked ? -1 : 1
+  post.liked = !post.liked
+  post.likes += incrementValue
+  await incrementLikes(
+    post.id,
+    incrementValue,
+    user.value.uid,
+    post.userId,
+    user.value.displayName || '',
+    user.value.photoURL || ''
+  )
+}
+
+const handleComment = (post: Post) => {
+  openComments(post)
+}
+
+const handleShare = (post: Post) => {
+  // For now, just log or implement share
+  console.log('Share post', post.id)
 }
 
 const saveCommentEdit = async (postId: string, commentId: string) => {

@@ -50,15 +50,52 @@
               </template>
 
               <template #body>
-                <placeholder class="w-full h-screen bg-gray-200 rounded-md animate-pulse mb-4" />
                 <div class="flex items-center gap-3 p-0 pb-2">
                   <UAvatar :alt="userName" :src="user?.photoURL || ''" class="w-9 h-9" size="xl" />
                   <p class="text-gray-700 dark:text-white">{{ userName }}</p>
                 </div>
 
                 <div>
-                  <UTextarea v-model="newPost" placeholder="Share your thoughts with the community!" :rows="12" class="w-full" color="secondary" />
-                  <UButton class="w-full mt-4 h-10 rounded-full shadow-lg flex justify-center text-lg font-semibold bg-blue-500 text-white active:bg-blue-600 hover:bg-gray-200 dark:hover:bg-gray-800 disabled:bg-gray-300 disabled:text-gray-500" :disabled="!newPost.trim()" @click="handleCreatePost">Post</UButton>
+                  <UTextarea v-model="newPost" placeholder="Share your thoughts with the community!" :rows="6" class="w-full" color="secondary" />
+
+                  <!-- Media preview -->
+                  <div v-if="postMediaPreview" class="relative mt-3 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700">
+                    <img v-if="postMediaType === 'image'" :src="postMediaPreview" class="w-full max-h-72 object-cover">
+                    <video v-else :src="postMediaPreview" controls class="w-full max-h-72" />
+                    <UButton
+                      class="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white rounded-full w-7 h-7 flex items-center justify-center p-0"
+                      @click="clearMedia"
+                    >
+                      <UIcon name="i-lucide-x" class="w-4 h-4" />
+                    </UButton>
+                  </div>
+
+                  <!-- Media upload button -->
+                  <div class="flex items-center gap-2 mt-3">
+                    <UButton
+                      class="bg-transparent text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-1 px-3"
+                      @click="triggerPostMediaUpload"
+                    >
+                      <UIcon name="i-lucide-image" class="w-5 h-5 text-green-500" />
+                      <span class="text-sm">Photo/Video</span>
+                    </UButton>
+                    <input ref="postMediaInput" type="file" accept="image/*,video/*" class="hidden" @change="onPostMediaSelected">
+                  </div>
+
+                  <!-- Privacy selector -->
+                  <div class="flex gap-4 mt-3 px-1">
+                    <label v-for="opt in ['public','friends','private']" :key="opt" class="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-300 capitalize cursor-pointer">
+                      <input v-model="newPostPrivacy" type="radio" :value="opt" class="accent-blue-500">
+                      {{ opt }}
+                    </label>
+                  </div>
+
+                  <UButton
+                    class="w-full mt-4 h-10 rounded-full shadow-lg flex justify-center text-lg font-semibold bg-blue-500 text-white active:bg-blue-600 hover:bg-blue-600 disabled:bg-gray-300 disabled:text-gray-500"
+                    :disabled="(!newPost.trim() && !postMediaPreview) || postUploading"
+                    :loading="postUploading"
+                    @click="handleCreatePost"
+                  >Post</UButton>
                   <p class="text-center text-sm text-gray-400 dark:text-white mt-2">Your post will be visible to all users on Kizuna.</p>
                 </div>
               </template>
@@ -98,7 +135,13 @@
 
           <div v-for="post in sortedPosts" :key="post.id" class="bg-white dark:bg-gray-900 rounded-lg shadow-md mb-4">
             <div class="flex items-center gap-3 p-4">
-              <UAvatar class="w-12 h-12" size="2xl" :alt="post.name" :src="post.avatar" @click="goToProfile(post.userId)" />
+              <UAvatar
+                class="w-12 h-12 cursor-pointer"
+                size="2xl"
+                :alt="post.name"
+                :src="post.avatar"
+                @click="(post as any).postType === 'profile_picture' ? openViewer(post.avatar, 'image', post) : goToProfile(post.userId)"
+              />
               <div class="flex-1">
                 <p class="text-md font-semibold text-gray-600 dark:text-white" @click="goToProfile(post.userId)">{{ post.name }}</p>
                 <p class="text-sm text-gray-400">{{ formatPostTime(post.createdAt) }} • {{ post.privacy }}</p>
@@ -121,6 +164,22 @@
             <div class="p-2">
               <div v-if="editingPost?.id !== post.id">
                 <p class="text-gray-700 dark:text-white mb-2 mx-3" @click="router.push(`/post/${post.id}`)">{{ post.content }}</p>
+                <!-- Media display -->
+                <div v-if="post.mediaUrl" class="mx-3 mb-2 rounded-xl overflow-hidden border border-gray-100 dark:border-gray-700 bg-transparent">
+                  <img
+                    v-if="post.mediaType === 'image'"
+                    :src="post.mediaUrl"
+                    class="w-full max-h-[500px] object-contain cursor-pointer"
+                    @click="openViewer(post.mediaUrl, 'image', post)"
+                  >
+                  <video
+                    v-else
+                    :src="post.mediaUrl"
+                    controls
+                    class="w-full max-h-[500px]"
+                    @click.stop
+                  />
+                </div>
               </div>
                 <div v-else class="flex flex-col gap 2">
 
@@ -343,6 +402,16 @@
           </div>
         </div>
       </div>
+      <!-- Fullscreen Media Viewer -->
+    <MediaViewer
+      v-model="viewerOpen"
+      :src="viewerSrc"
+      :type="viewerType"
+      :avatar="viewerAvatar"
+      :user-name="viewerUserName"
+      :caption="viewerCaption"
+      @avatar-click="viewerUserId && goToProfile(viewerUserId)"
+    />
     </div>
   </template>
 
@@ -358,11 +427,31 @@
   import { db } from '@/composables/usefirebase'
   import { doc, getDoc } from 'firebase/firestore'
   import { useChats } from '@/composables/useChats'
+  import MediaViewer from '@/components/MediaViewer.vue'
 
   const open = ref(false)
   const openSearch = ref(false)
   const newPost = ref('')
   const menu = ref(false)
+
+  // Fullscreen media viewer state
+  const viewerOpen = ref(false)
+  const viewerSrc = ref('')
+  const viewerType = ref<'image' | 'video'>('image')
+  const viewerAvatar = ref('')
+  const viewerUserName = ref('')
+  const viewerCaption = ref('')
+  const viewerUserId = ref('')
+
+  const openViewer = (src: string, type: 'image' | 'video', post?: { avatar?: string; name?: string; content?: string; userId?: string }) => {
+    viewerSrc.value = src
+    viewerType.value = type
+    viewerAvatar.value = post?.avatar || ''
+    viewerUserName.value = post?.name || ''
+    viewerCaption.value = post?.content || ''
+    viewerUserId.value = post?.userId || ''
+    viewerOpen.value = true
+  }
   const userName = computed(()=> user.value?.displayName || '')
   const { createNotification } = useNotifications()
   const { followingList, fetchFollowing } = useFollowersWithFollowBack()
@@ -410,19 +499,68 @@
     fetchFollowing()
   })
 
+  // Post media upload state
+  const postMediaInput = ref<HTMLInputElement | null>(null)
+  const postMediaPreview = ref<string | null>(null)
+  const postMediaFile = ref<File | null>(null)
+  const postMediaType = ref<'image' | 'video' | null>(null)
+  const postUploading = ref(false)
+  const newPostPrivacy = ref<'public' | 'friends' | 'private'>('public')
+
+  const triggerPostMediaUpload = () => {
+    postMediaInput.value?.click()
+  }
+
+  const onPostMediaSelected = (event: Event) => {
+    const file = (event.target as HTMLInputElement).files?.[0]
+    if (!file) return
+    postMediaFile.value = file
+    postMediaType.value = file.type.startsWith('video/') ? 'video' : 'image'
+    postMediaPreview.value = URL.createObjectURL(file)
+  }
+
+  const clearMedia = () => {
+    postMediaFile.value = null
+    postMediaPreview.value = null
+    postMediaType.value = null
+    if (postMediaInput.value) postMediaInput.value.value = ''
+  }
+
   const handleCreatePost = async () => {
-    if (!newPost.value.trim()) return;
+    if (!newPost.value.trim() && !postMediaFile.value) return;
+    postUploading.value = true
 
-    await createPost(
-      user.value?.uid || '',
-      user.value?.displayName || '',
-      user.value?.photoURL || '',
-      newPost.value,
-      privacy.value || 'public'
-    );
+    try {
+      let mediaUrl: string | null = null
+      let mediaType: 'image' | 'video' | null = null
 
-    newPost.value = '';
-    open.value = false;
+      if (postMediaFile.value) {
+        const { getStorage, ref: storageRef, uploadBytes, getDownloadURL } = await import('firebase/storage')
+        const storage = getStorage()
+        const ext = postMediaFile.value.name.split('.').pop()
+        const path = `posts/${user.value?.uid}/${Date.now()}.${ext}`
+        const fileRef = storageRef(storage, path)
+        await uploadBytes(fileRef, postMediaFile.value)
+        mediaUrl = await getDownloadURL(fileRef)
+        mediaType = postMediaType.value
+      }
+
+      await createPost(
+        user.value?.uid || '',
+        user.value?.displayName || '',
+        user.value?.photoURL || '',
+        newPost.value,
+        newPostPrivacy.value || privacy.value || 'public',
+        mediaUrl,
+        mediaType
+      );
+
+      newPost.value = '';
+      clearMedia()
+      open.value = false;
+    } finally {
+      postUploading.value = false
+    }
   }
 
   const toggleLike = async (post: Post) => {

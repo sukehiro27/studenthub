@@ -26,8 +26,22 @@
 
       <div class="p-2">
         <div v-if="editingPost?.id !== post.id">
-          <p class="text-gray-700 dark:text-white mb-2 mx-3" @click="router.push(`/post/${post.id}`)">{{ post.content }}
-          </p>
+          <p v-if="post.content" class="text-gray-700 dark:text-white mb-2 mx-3">{{ post.content }}</p>
+          <!-- Media display -->
+          <div v-if="post.mediaUrl" class="mb-2 rounded-xl overflow-hidden border border-gray-100 dark:border-gray-700 bg-black">
+            <img
+              v-if="post.mediaType === 'image'"
+              :src="post.mediaUrl"
+              class="w-full max-h-[400px] object-contain cursor-pointer"
+              @click="openViewer(post.mediaUrl, 'image', post)"
+            >
+            <video
+              v-else
+              :src="post.mediaUrl"
+              controls
+              class="w-full max-h-[400px]"
+            />
+          </div>
         </div>
         <div v-else class="flex flex-col gap 2">
           <UTextarea v-model="editedContent" :rows="3" color="secondary" />
@@ -160,6 +174,19 @@
         </div>
       </div>
     </div>
+  <!-- Fullscreen Media Viewer -->
+  <MediaViewer
+    v-if="viewerPost"
+    v-model="viewerOpen"
+    :src="viewerSrc"
+    :type="viewerType"
+    :avatar="viewerPost.avatar"
+    :user-name="viewerPost.name"
+    :caption="viewerPost.content"
+    @like="handleLike(viewerPost)"
+    @comment="handleComment(viewerPost)"
+    @share="onShareFromViewer(viewerPost)"
+  />
   </div>
 </template>
 
@@ -168,7 +195,8 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePosts } from '@/composables/usePosts'
 import { useFirebaseAuth } from '@/composables/useFirebaseAuth'
-import {  useNotifications } from '@/composables/useNotifications'
+import { useNotifications } from '@/composables/useNotifications'
+import MediaViewer from '@/components/MediaViewer.vue'
 
 const { createNotification } = useNotifications()
 const { getPost,
@@ -187,6 +215,19 @@ const router = useRouter()
 const post = ref<Post | null>(null)
 const editedPrivacy = ref<'public' | 'friends' | 'private'>('public')
 
+// Fullscreen viewer
+const viewerOpen = ref(false)
+const viewerSrc = ref('')
+const viewerType = ref<'image' | 'video'>('image')
+const viewerPost = ref<Post | null>(null)
+
+const openViewer = (src: string, type: 'image' | 'video', postData: Post) => {
+  viewerSrc.value = src
+  viewerType.value = type
+  viewerPost.value = postData
+  viewerOpen.value = true
+}
+
 interface Post {
   id: string
   userId: string
@@ -201,6 +242,9 @@ interface Post {
   privacy: 'public' | 'friends' | 'private'
   sharedPostId?: string | null
   sharedPost?: { id: string; userId: string; name: string; avatar: string; content: string; createdAt: Date } | null
+  mediaUrl?: string | null
+  mediaType?: 'image' | 'video' | null
+  postType?: string | null
 }
 
 interface Comment {
@@ -247,7 +291,7 @@ onMounted (async () => {
     }
   }
 
-  post.value = data
+  post.value = data as Post
   
   subscribeToComments(route.params.id as string, (comment) => {
     if (!post.value) return
@@ -327,6 +371,19 @@ const toggleLike = async (post: Post) => {
       postId: post.id
     })
   }
+}
+
+const handleLike = async (post: Post) => {
+  await toggleLike(post)
+}
+
+const handleComment = (post: Post) => {
+  openComments(post)
+}
+
+const onShareFromViewer = (post: Post) => {
+  // Implement share
+  console.log('Share post', post.id)
 }
 
 const activePost = ref<string | null>(null)
