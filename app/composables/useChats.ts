@@ -400,6 +400,7 @@ export const useChats = () => {
   }
 
   // ── Leave group chat (removes user from participants) ─────────────────────
+  // If the leaving user is the admin, the next member automatically becomes admin
   const leaveGroup = async (chatId: string, uid: string, displayName?: string) => {
     const chatRef = doc(db, 'chats', chatId)
     const snap = await getDoc(chatRef)
@@ -417,7 +418,26 @@ export const useChats = () => {
       return
     }
 
-    // Send system message before updating participants
+    // Auto-transfer admin if the one leaving is the current admin
+    let newAdminId: string | undefined = data.adminId
+    if (data.adminId === uid && updatedParticipants.length > 0) {
+      newAdminId = updatedParticipants[0]
+
+      if(newAdminId) {
+        const newAdminName = updatedDetails[newAdminId]?.displayName || 'Someone'
+  
+        await addDoc(collection(db, 'chats', chatId, 'messages'), {
+          senderId: 'system',
+          senderName: 'system',
+          senderAvatar: '',
+          text: `${newAdminName} is now the group admin.`,
+          isSystem: true,
+          createdAt: serverTimestamp()
+        })
+      }
+    }
+
+    // Send leave system message
     await addDoc(collection(db, 'chats', chatId, 'messages'), {
       senderId: 'system',
       senderName: 'system',
@@ -431,6 +451,7 @@ export const useChats = () => {
       participants: updatedParticipants,
       participantDetails: updatedDetails,
       unreadCount: updatedUnread,
+      adminId: newAdminId,
       lastMessage: `${name} left the group.`,
       lastSenderId: 'system',
       lastMessageAt: serverTimestamp(),
@@ -463,39 +484,63 @@ export const useChats = () => {
   }
 
   // ── Toggle reaction on a message ─────────────────────────────────────────
-  const toggleReaction = async (chatId: string, messageId: string, emoji: string, uid: string) => {
-    const msgRef = doc(db, 'chats', chatId, 'messages', messageId)
-    const snap = await getDoc(msgRef)
-    if (!snap.exists()) return
+const toggleReaction = async (chatId: string, messageId: string, emoji: string, uid: string) => {
+  const msgRef = doc(db, 'chats', chatId, 'messages', messageId)
+  const snap = await getDoc(msgRef)
+  if (!snap.exists()) return
 
-    const data = snap.data()! as Message
-    // Deep clone
-    let reactions: MessageReaction[] = (data.reactions || []).map(r => ({
-      emoji: r.emoji,
-      uids: [...r.uids]
-    }))
+  const data = snap.data()! as Message
 
-    // Remove user from ALL existing reactions first (one reaction per user rule)
-    reactions = reactions
-      .map(r => ({ ...r, uids: r.uids.filter(u => u !== uid) }))
-      .filter(r => r.uids.length > 0)
+  // Deep clone
+  let reactions: MessageReaction[] = (data.reactions || []).map(r => ({
+    emoji: r.emoji,
+    uids: [...r.uids]
+  }))
 
-    // Check if user was already on this emoji (meaning they tapped same one = toggle off)
-    const wasOnThisEmoji = (data.reactions || []).find(r => r.emoji === emoji)?.uids.includes(uid)
+  // Remove user from ALL existing reactions first
+  reactions = reactions
+    .map(r => ({ ...r, uids: r.uids.filter(u => u !== uid) }))
+    .filter(r => r.uids.length > 0)
 
-    if (!wasOnThisEmoji) {
-      // Add to new emoji
-      const existing = reactions.find(r => r.emoji === emoji)
-      if (existing) {
-        existing.uids.push(uid)
-      } else {
-        reactions.push({ emoji, uids: [uid] })
-      }
+  const wasOnThisEmoji = (data.reactions || []).find(r => r.emoji === emoji)?.uids.includes(uid)
+
+  let isAdding = false
+  if (!wasOnThisEmoji) {
+    isAdding = true
+    const existing = reactions.find(r => r.emoji === emoji)
+    if (existing) {
+      existing.uids.push(uid)
+    } else {
+      reactions.push({ emoji, uids: [uid] })
     }
-    // else: already removed above = toggle off
-
-    await updateDoc(msgRef, { reactions })
   }
+
+  await updateDoc(msgRef, { reactions })
+
+  // ── Notify message owner only ─────────────────────────────────────────────
+  const msgOwnerId = data.senderId
+
+  // Skip if: removing reaction, reacting to own message, or system message
+  if (!isAdding || !msgOwnerId || msgOwnerId === uid || msgOwnerId === 'system') return
+
+  const chatRef = doc(db, 'chats', chatId)
+  const chatSnap = await getDoc(chatRef)
+  if (!chatSnap.exists()) return
+
+  const chatData = chatSnap.data()! as Chat
+  const reactorName = chatData.participantDetails?.[uid]?.displayName || 'Someone'
+
+  // For the message owner: "Someone reacted ❤️ to your message"
+  // For the reactor (you): won't see unread since we only increment msgOwnerId
+  await updateDoc(chatRef, {
+    lastMessage: `${reactorName} reacted ${emoji} to your message`,
+    lastSenderId: uid,
+    lastMessageAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    [`unreadCount.${msgOwnerId}`]: (chatData.unreadCount?.[msgOwnerId] ?? 0) + 1
+    // NOTE: only msgOwnerId gets +1, reactor (uid) and other members are untouched
+  })
+}
 
   // ── Upload media to Firebase Storage and return download URL ─────────────
   const uploadMedia = async (file: File, chatId: string): Promise<{ url: string; type: 'image' | 'video' }> => {

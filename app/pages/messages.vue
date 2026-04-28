@@ -184,7 +184,7 @@
                 ? 'text-gray-700 dark:text-gray-300 font-medium'
                 : 'text-gray-400 dark:text-gray-500'"
             >
-              {{ chat.lastMessage || 'No messages yet' }}
+              {{ getLastMessagePreview(chat) }}
             </div>
           </div>
 
@@ -417,4 +417,25 @@ watch(user, (u) => {
     fetchUnreadCount(u.uid)
   }
 }, { immediate: true })
+
+const getLastMessagePreview = (chat: Chat) => {
+  if (!chat.lastMessage) return 'No messages yet'
+
+  // If it's a reaction notification
+  if (chat.lastMessage.includes('reacted') && chat.lastMessage.includes('to your message')) {
+    // YOU are the one who reacted — change "your" to "their"
+    if (chat.lastSenderId === user.value?.uid) {
+      return chat.lastMessage.replace('to your message', 'to their message')
+    }
+    // You are the message owner — show as is with emoji prefix
+    return `💬 ${chat.lastMessage}`
+  }
+
+  // Normal message — prefix with "You:" if ikaw ang nagsend
+  if (chat.lastSenderId === user.value?.uid) {
+    return `You: ${chat.lastMessage}`
+  }
+
+  return chat.lastMessage
+}
 </script>

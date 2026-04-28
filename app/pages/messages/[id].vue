@@ -305,7 +305,7 @@
 
             <!-- Action buttons (reply + react) — visible on hover -->
             <div
-              class="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity mb-5"
+              class="flex flex-col gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity mb-5"
               :class="msg.senderId === currentUser?.uid ? 'flex-row-reverse mr-1' : 'ml-1'"
             >
               <!-- Reply -->
@@ -327,12 +327,12 @@
                 <div
                   v-if="reactingTo === msg.id"
                   class="absolute bottom-8 z-20 flex gap-1 bg-white dark:bg-gray-800 shadow-lg rounded-full px-2 py-1 border border-gray-200 dark:border-gray-700"
-                  :class="msg.senderId === currentUser?.uid ? 'right-0' : 'left-0'"
+                  :class="msg.senderId === currentUser?.uid ? 'left-1/6 -translate-x-1/2' : 'left-1/6 -translate-x-1/2'"
                 >
                   <button
                     v-for="emoji in EMOJIS"
                     :key="emoji"
-                    class="text-lg hover:scale-125 transition-transform"
+                    class="text-xl hover:scale-125 transition-transform"
                     @click="handleReact(msg.id, emoji)"
                   >{{ emoji }}</button>
                 </div>
