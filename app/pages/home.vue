@@ -71,12 +71,12 @@
                   </div>
 
                   <!-- Media upload button -->
-                  <div class="flex items-center gap-2 mt-3">
+                  <div class="flex items-center gap-2 mt-3  ">
                     <UButton
                       class="bg-transparent text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-1 px-3"
                       @click="triggerPostMediaUpload"
                     >
-                      <UIcon name="i-lucide-image" class="w-5 h-5 text-green-500" />
+                      <UIcon name="i-lucide-image" class="w-5 h-5 text-blue-500" />
                       <span class="text-sm">Photo/Video</span>
                     </UButton>
                     <input ref="postMediaInput" type="file" accept="image/*,video/*" class="hidden" @change="onPostMediaSelected">
@@ -347,7 +347,7 @@
                 </div>
               </div>
 
-              <UButton class="w-full h-10 rounded-full bg-blue-500 text-white font-semibold hover:bg-blue-600" :loading="sharing" @click="handleShare(post)">Share Now</UButton>
+              <UButton class="flex justify-center w-full h-10 rounded-full bg-blue-500 text-white font-semibold hover:bg-blue-600" :loading="sharing" @click="handleShare(post)">Share Now</UButton>
             </template>
           </USlideover>
 

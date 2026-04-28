@@ -42,9 +42,6 @@
       <template #header>
         <div class="flex items-center justify-center py-2 relative">
           <h2 class="text-lg font-bold text-center">Share your new profile photo</h2>
-          <UButton class="absolute top-0 right-0 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="skipPost">
-            <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-5 h-5" />
-          </UButton>
         </div>
       </template>
       <template #body>
@@ -63,8 +60,8 @@
           </label>
         </div>
         <div class="flex gap-3">
-          <UButton class="flex-1 h-10 rounded-full bg-blue-500 text-white font-semibold hover:bg-blue-600" :loading="posting" @click="submitPost">Post</UButton>
-          <UButton class="flex-1 h-10 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-white font-semibold hover:bg-gray-300" @click="skipPost">Skip</UButton>
+          <UButton class="flex-1 justify-center h-10 rounded-full bg-blue-500 text-white font-semibold hover:bg-blue-600" :loading="posting" @click="submitPost">Post</UButton>
+          <UButton class="flex-1 justify-center h-10 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-white font-semibold hover:bg-gray-300" @click="skipPost">Skip</UButton>
         </div>
       </template>
     </USlideover>
