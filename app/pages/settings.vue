@@ -17,7 +17,7 @@
 
         <UButton to="/profile/privacy" class="bg-transparent text-lg text-semibold"><UIcon name="i-lucide-key" class="mr-2" />Privacy</UButton>
 
-        <UButton class="bg-transparent text-lg text-semibold"><UIcon name="i-lucide-circle-help" class="mr-2" />About</UButton>
+        <UButton to="/profile/about" class="bg-transparent text-lg text-semibold"><UIcon name="i-lucide-circle-help" class="mr-2" />About</UButton>
       </div>
     </div>
 

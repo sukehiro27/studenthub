@@ -97,6 +97,14 @@ export function usePosts() {
       }
     }
 
+    // Fisher-Yates shuffle — random order every refresh
+    for (let i = rawPosts.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const temp = rawPosts[i]!
+      rawPosts[i] = rawPosts[j]!
+      rawPosts[j] = temp
+    }
+
     posts.value = rawPosts;
   };
 
@@ -294,6 +302,9 @@ const getPost = async (id: string): Promise<Post | null> => {
     privacy: data.privacy ?? 'public',
     sharedPostId: data.sharedPostId || null,
     sharedPost: null as SharedPostSnapshot | null,
+    mediaUrl: data.mediaUrl || null,
+    mediaType: data.mediaType || null,
+    postType: data.postType || null,
   }
 }
 

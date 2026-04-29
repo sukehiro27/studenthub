@@ -28,18 +28,18 @@
         <div v-if="editingPost?.id !== post.id">
           <p v-if="post.content" class="text-gray-700 dark:text-white mb-2 mx-3">{{ post.content }}</p>
           <!-- Media display -->
-          <div v-if="post.mediaUrl" class="mb-2 rounded-xl overflow-hidden border border-gray-100 dark:border-gray-700 bg-black">
+          <div v-if="post.mediaUrl" class="mb-2 rounded-xl overflow-hidden border border-gray-100 dark:border-gray-700 bg-transparent">
             <img
               v-if="post.mediaType === 'image'"
               :src="post.mediaUrl"
-              class="w-full max-h-[400px] object-contain cursor-pointer"
+              class="w-full max-h-[500px] object-contain cursor-pointer"
               @click="openViewer(post.mediaUrl, 'image', post)"
             >
             <video
               v-else
               :src="post.mediaUrl"
               controls
-              class="w-full max-h-[400px]"
+              class="w-full max-h-[500px]"
             />
           </div>
         </div>

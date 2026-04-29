@@ -390,7 +390,7 @@
                             <span class="mx-2.5 text-lg text-semibold"><UIcon name="i-lucide-moon" class="mr-4" />Dark Mode</span>
                             <UColorModeSwitch color="secondary" size="lg"/>
                           </div>
-                          <UButton to="/help" class="w-full bg-transparent text-lg text-semibold hover:bg-gray-200 dark:hover:bg-gray-800"><UIcon name="i-lucide-help-circle" class="mr-2" />Help & Support</UButton>
+                          <UButton to="/profile/help-support" class="w-full bg-transparent text-lg text-semibold hover:bg-gray-200 dark:hover:bg-gray-800"><UIcon name="i-lucide-help-circle" class="mr-2" />Help & Support</UButton>
                           <UButton class="w-full bg-transparent text-lg text-semibold text-red-600 hover:bg-gray-200 dark:hover:bg-gray-800" @click="handleLogout"><UIcon name="i-lucide-log-out" class="mr-2" />Logout</UButton>
                         </div>
                       </template>

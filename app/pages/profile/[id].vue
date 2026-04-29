@@ -25,6 +25,15 @@
         </div>
       </div>
       
+      <!-- Digital Greenhouse -->
+      <GardenSection
+        v-if="profileUser.uid"
+        :profile-user-id="profileUser.uid"
+        :current-user-id="user?.uid || null"
+        :is-own-profile="isOwnProfile"
+        @watered="(ownerId) => console.log('Garden watered:', ownerId)"
+      />
+
         <div v-if="canViewPosts">
           <h2 class="p-4 font-semibold">Timeline ─┐</h2>
     
@@ -239,6 +248,7 @@ import { useFollowersWithFollowBack } from '@/composables/useFollowersWithFollow
 import { usePosts } from '@/composables/usePosts'
 import { useChats } from '@/composables/useChats'
 import MediaViewer from '@/components/MediaViewer.vue'
+import GardenSection from '@/components/GardenSection.vue'
 
 const { user } = useFirebaseAuth()
 const router = useRouter()
