@@ -215,7 +215,7 @@
               <UButton to="/home" icon="i-lucide-home" :class="isActive('/home') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" />
               <div class="relative">
                 <UButton to="/messages" icon="i-lucide-message-circle" :class="isActive('/messages') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" />
-                <span v-if="unreadChatsCount > 0" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                <span v-if="unreadChatsCount > 0" class="absolute top-1 right-1 flex-block h-3 w-3 rounded-full ring-2 ring-white bg-red-500 text-white text-[8px] font-bold flex items-center justify-center">
                   {{ unreadChatsCount > 9 ? '9+' : unreadChatsCount }}
                 </span>
               </div>
@@ -273,6 +273,7 @@ import { useUserSearch } from '@/composables/useUserSearch'
 import type { UserSearchResult } from '@/composables/useUserSearch'
 import { useChats } from '@/composables/useChats'
 import type { Chat, ChatParticipant } from '@/composables/useChats'
+import { notifyNewMessage } from '@/composables/useBrowserNotifications'
 
 const { user, logout } = useFirebaseAuth()
 const { chats, fetchChats, getOrCreateChat, createGroupChat, unreadChatsCount, fetchUnreadCount } = useChats()
@@ -417,6 +418,46 @@ watch(user, (u) => {
     fetchUnreadCount(u.uid)
   }
 }, { immediate: true })
+
+const lastSeenMessageAt = new Map<string, number>()
+
+watch(chats, (updatedChats) => {
+  if (!user.value?.uid) return
+
+  for (const chat of updatedChats) {
+    const lastMsgTime = chat.lastMessageAt
+      ? (chat.lastMessageAt as import('firebase/firestore').Timestamp).toDate?.().getTime() ?? 0
+      : 0
+
+    const prevTime = lastSeenMessageAt.get(chat.id) ?? 0
+
+    // May bagong message AND hindi ikaw ang nagsend
+    if (
+      lastMsgTime > prevTime &&
+      chat.lastSenderId !== user.value.uid &&
+      chat.lastSenderId !== 'system' &&
+      chat.lastMessage
+    ) {
+      const otherUser = getOtherUser(chat)
+
+      notifyNewMessage({
+        senderName: chat.isGroup
+          ? (chat.participantDetails[chat.lastSenderId]?.displayName ?? 'Someone')
+          : (otherUser?.displayName ?? 'Someone'),
+        senderAvatar: chat.isGroup
+          ? (chat.participantDetails[chat.lastSenderId]?.photoURL ?? '')
+          : (otherUser?.photoURL ?? ''),
+        text: chat.lastMessage,
+        chatId: chat.id,
+        isGroup: chat.isGroup,
+        groupName: chat.groupName,
+      }, (path) => router.push(path))
+    }
+
+    // I-update ang last seen time
+    lastSeenMessageAt.set(chat.id, lastMsgTime)
+  }
+}, { deep: true })
 
 const getLastMessagePreview = (chat: Chat) => {
   if (!chat.lastMessage) return 'No messages yet'

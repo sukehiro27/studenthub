@@ -358,7 +358,7 @@
                   <UButton to="/home" icon="i-lucide-home" :class="isActive('/home') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" />
                   <div class="relative">
                     <UButton to="/messages" icon="i-lucide-message-circle" :class="isActive('/messages') ? 'text-blue-500 scale-120' : 'text-gray-700'" class="p-2 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" />
-                      <span v-if="unreadChatsCount > 0" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                      <span v-if="unreadChatsCount > 0" class="absolute top-1 right-1 flex-block h-3 w-3 rounded-full ring-2 ring-white bg-red-500 text-white text-[8px] font-bold flex items-center justify-center">
                         {{ unreadChatsCount > 9 ? '9+' : unreadChatsCount }}
                       </span>
                   </div>
@@ -428,11 +428,14 @@
   import { doc, getDoc } from 'firebase/firestore'
   import { useChats } from '@/composables/useChats'
   import MediaViewer from '@/components/MediaViewer.vue'
+  import { requestPermission } from '@/composables/useBrowserNotifications'
 
   const open = ref(false)
   const openSearch = ref(false)
   const newPost = ref('')
   const menu = ref(false)
+
+  await requestPermission()
 
   // Fullscreen media viewer state
   const viewerOpen = ref(false)
