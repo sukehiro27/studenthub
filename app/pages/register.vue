@@ -28,18 +28,16 @@
                   </UFormField>
 
                   <UFormField label="Confirm Password" name="confirmPassword" required>
-                    <UInput v-model="state.confirmPassword" color="secondary" type="password" class="w-full" size="lg" />
+                    <UInput v-model="state.confirmPassword" color="secondary" type="password" class="w-full"
+                      size="lg" />
                   </UFormField>
 
                   <div class="flex items-center gap-2">
                     <UCheckbox v-model="agreedToTerms" color="secondary" size="lg" />
                     <span class="text-sm">
                       I agree to the
-                      <button
-                        type="button"
-                        class="text-blue-500 hover:underline font-medium"
-                        @click="showTermsModal = true"
-                      >
+                      <button type="button" class="text-blue-500 hover:underline font-medium"
+                        @click="showTermsModal = true">
                         Terms and Conditions
                       </button>
                     </span>
@@ -50,68 +48,64 @@
 
                   <UModal v-model:open="showTermsModal" title="Terms and Conditions">
                     <template #body>
-                      <div class="flex flex-col gap-3 p-2 max-h-96 overflow-y-auto text-sm text-gray-600 dark:text-gray-300">
+                      <div
+                        class="flex flex-col gap-3 p-2 max-h-96 overflow-y-auto text-sm text-gray-600 dark:text-gray-300">
                         <p class="font-semibold text-gray-800 dark:text-white">Last updated: January 2026</p>
 
                         <p>Welcome to <strong>Kizuna</strong>. By registering, you agree to the following terms:</p>
 
                         <div>
                           <p class="font-semibold text-gray-800 dark:text-white mb-1">1. Account Responsibility</p>
-                          <p>You are responsible for keeping your account credentials safe. Do not share your password with others.</p>
+                          <p>You are responsible for keeping your account credentials safe. Do not share your password
+                            with others.</p>
                         </div>
 
                         <div>
                           <p class="font-semibold text-gray-800 dark:text-white mb-1">2. Acceptable Use</p>
-                          <p>You agree not to use Kizuna to post harmful, offensive, or illegal content. Respect other users at all times.</p>
+                          <p>You agree not to use Kizuna to post harmful, offensive, or illegal content. Respect other
+                            users at all times.</p>
                         </div>
 
                         <div>
                           <p class="font-semibold text-gray-800 dark:text-white mb-1">3. Privacy</p>
-                          <p>Your data is stored securely using Firebase. We do not sell your personal information to third parties.</p>
+                          <p>Your data is stored securely using Firebase. We do not sell your personal information to
+                            third parties.</p>
                         </div>
 
                         <div>
                           <p class="font-semibold text-gray-800 dark:text-white mb-1">4. Content</p>
-                          <p>Posts and messages you create are your responsibility. Kizuna reserves the right to remove content that violates these terms.</p>
+                          <p>Posts and messages you create are your responsibility. Kizuna reserves the right to remove
+                            content that violates these terms.</p>
                         </div>
 
                         <div>
                           <p class="font-semibold text-gray-800 dark:text-white mb-1">5. Termination</p>
-                          <p>We reserve the right to suspend or terminate accounts that violate these terms without prior notice.</p>
+                          <p>We reserve the right to suspend or terminate accounts that violate these terms without
+                            prior notice.</p>
                         </div>
 
                         <div>
                           <p class="font-semibold text-gray-800 dark:text-white mb-1">6. Changes</p>
-                          <p>We may update these terms from time to time. Continued use of the app means you accept the updated terms.</p>
+                          <p>We may update these terms from time to time. Continued use of the app means you accept the
+                            updated terms.</p>
                         </div>
                       </div>
                     </template>
                     <template #footer>
                       <div class="flex gap-2 justify-end px-2 pb-2">
-                        <UButton
-                          class="bg-blue-500 text-white rounded-full"
-                          @click="acceptTerms"
-                        >
+                        <UButton class="bg-blue-500 text-white rounded-full" @click="acceptTerms">
                           I Agree
                         </UButton>
-                        <UButton
-                          variant="ghost"
-                          class="text-gray-500 hover:bg-gray-100 rounded-full"
-                          @click="showTermsModal = false"
-                        >
+                        <UButton variant="ghost" class="text-gray-500 hover:bg-gray-100 rounded-full"
+                          @click="() => { showTermsModal = false }">
                           Close
                         </UButton>
                       </div>
                     </template>
                   </UModal>
 
-                  <UButton
-                    type="submit"
-                    color="secondary"
-                    :loading="loading"
-                    :disabled="loading"
-                    class="w-full h-10 rounded-full shadow-lg flex justify-center text-lg font-semibold"
-                  >
+                  <UButton type="submit" color="secondary" :loading="loading" :disabled="loading"
+                    class="w-full h-10 rounded-full shadow-lg flex justify-center text-lg font-semibold">
                     Register
                   </UButton>
 
@@ -135,7 +129,7 @@
 import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { ref, reactive } from 'vue'
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth'
+import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification, signOut } from 'firebase/auth'
 import { doc, setDoc } from 'firebase/firestore'
 import { useFirebaseAuth } from '~/composables/useFirebaseAuth'
 import { db } from '~/composables/usefirebase'
@@ -144,7 +138,12 @@ const schema = z.object({
   firstname: z.string().min(1, 'Firstname is required'),
   lastname: z.string().min(1, 'Lastname is required'),
   email: z.string().email('Invalid email'),
-  password: z.string().min(8, 'Must be at least 8 characters'),
+  password: z
+    .string()
+    .min(8, 'Must be at least 8 characters')
+    .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+    .regex(/[0-9]/, 'Password must contain at least one number')
+    .regex(/[^a-zA-Z0-9]/, 'Password must contain at least one special character (!@#$%^&*)'),
   confirmPassword: z.string().min(1, 'Confirm your password'),
 }).refine((data) => data.password === data.confirmPassword, {
   message: 'Passwords do not match',
@@ -189,14 +188,22 @@ async function onSubmit(_event: FormSubmitEvent<Schema>) {
     const displayName = `${state.firstname} ${state.lastname}`
     const photoURL = `https://ui-avatars.com/api/?name=${state.firstname}+${state.lastname}&background=random&size=128`
 
-    // 1. Gumawa ng Firebase Auth account
+    // 1. Create user with email and password
     const userCredential = await createUserWithEmailAndPassword(auth, state.email!, state.password!)
     const firebaseUser = userCredential.user
 
-    // 2. I-update ang Firebase Auth profile
+    // 2. Update the Firebase Auth profile
     await updateProfile(firebaseUser, { displayName, photoURL })
 
-    // 3. I-save sa Firestore — DITO na, hindi sa onAuthStateChanged
+    // 3. Send Email Verification
+    await sendEmailVerification(firebaseUser)
+
+    // Sign out the user to prevent access until email is verified
+    await signOut(auth)
+
+    navigateTo('/')
+
+    // 4. Save user data to Firestore
     await setDoc(doc(db, 'users', firebaseUser.uid), {
       userId: firebaseUser.uid,
       displayName,
@@ -209,11 +216,11 @@ async function onSubmit(_event: FormSubmitEvent<Schema>) {
 
     toast.add({
       title: 'Success',
-      description: 'Your account has been created.',
+      description: 'Account created! Please check your email inbox to verify.',
       color: 'success',
     })
 
-    await navigateTo('/')
+    await navigateTo('/ ')
   } catch (err: unknown) {
     if (err instanceof Error) {
       toast.add({

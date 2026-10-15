@@ -75,7 +75,6 @@ import { useFirebaseAuth } from '~/composables/useFirebaseAuth'
 import { updateProfile } from 'firebase/auth'
 import { db } from '~/composables/usefirebase'
 import { doc, getDoc, getDocs, updateDoc, collection, query, where, writeBatch, addDoc, serverTimestamp } from 'firebase/firestore'
-import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage'
 
 const { user } = useFirebaseAuth()
 const router = useRouter()
@@ -125,10 +124,21 @@ const saveProfile = async () => {
     let newPhotoURL = user.value.photoURL || ''
 
     if (avatarFile.value) {
-      const storage = getStorage()
-      const aRef = storageRef(storage, `avatars/${user.value.uid}`)
-      await uploadBytes(aRef, avatarFile.value)
-      newPhotoURL = await getDownloadURL(aRef)
+      const formData = new FormData()
+      formData.append('file', avatarFile.value)
+      formData.append('upload_preset', 'kizunahub') 
+
+      const response = await fetch(
+        'https://api.cloudinary.com/v1_1/r0xbtyut/image/upload',
+        {
+          method: 'POST',
+          body: formData,
+        }
+      )
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error?.message || 'Cloudinary upload failed')
+
+      newPhotoURL = data.secure_url
       uploadedPhotoURL.value = newPhotoURL
     }
 

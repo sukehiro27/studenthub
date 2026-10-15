@@ -38,7 +38,7 @@
         v-if="chat?.isGroup"
         icon="i-lucide-more-vertical"
         class="bg-transparent text-gray-500 dark:text-gray-300"
-        @click="showGroupInfo = true"
+        @click="() => { showGroupInfo = true }"
       />
 
       <!-- DM: Options button -->
@@ -46,7 +46,7 @@
         v-else
         icon="i-lucide-more-vertical"
         class="bg-transparent text-gray-500 dark:text-gray-300"
-        @click="showDmOptions = true"
+        @click="() => { showDmOptions = true }"
       />
     </header>
 
@@ -54,7 +54,7 @@
     <UModal :open="showDmOptions" @close="showDmOptions = false">
       <template #header>
         <h2 class="text-lg font-bold dark:text-white">Conversation Options</h2>
-        <UButton size="sm" class="absolute top-3.5 right-0 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="showDmOptions = false">
+        <UButton size="sm" class="absolute top-3.5 right-0 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { showDmOptions = false }">
           <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
         </UButton>
       </template>
@@ -99,12 +99,12 @@
             icon="i-lucide-user-plus"
             size="sm"
             class="bg-blue-500 text-white hover:bg-blue-600 me-2"
-            @click="showAddMember = !showAddMember"
+            @click="() => { showAddMember = !showAddMember }"
           >
             Add
           </UButton>
 
-          <UButton size="sm" class="absolute top-3.5 right-0 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="showGroupInfo = false">
+          <UButton size="sm" class="absolute top-3.5 right-0 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { showGroupInfo = false }">
             <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
           </UButton>
         </div>

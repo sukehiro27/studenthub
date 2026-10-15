@@ -90,7 +90,7 @@
         <template #header>
           <div class="flex items-center justify-center py-2">
             <h2 class="text-xl font-bold text-center">Share Post</h2>
-            <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200" @click="showShareModal = false">
+            <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200" @click="() => { showShareModal = false }">
               <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
             </UButton>
           </div>

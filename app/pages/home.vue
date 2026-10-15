@@ -8,13 +8,13 @@
               <h1 class="text-2xl text-center font-bold dark:text-white">Kizuna</h1>
             </NuxtLink>
 
-            <UButton class="absolute top-4 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="openSearch = true">
+            <UButton class="absolute top-4 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { openSearch = true }">
               <UIcon name="i-lucide-search" class="text-gray-700 dark:text-white w-6 h-6" />
             </UButton>
 
             <div v-if="openSearch" class="backdrop-blur-sm pointer-events-auto transition-opacity duration-300 fixed inset-0 bg-white dark:bg-gray-900 bg-opacity-50 z-40">
               <div class="relative w-full h-16 bg-white dark:bg-gray-900 shadow-sm">
-                <UButton class="absolute top-4.5 left-0 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="openSearch = false">
+                <UButton class="absolute top-4.5 left-0 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { openSearch = false }">
                   <UIcon name="i-lucide-arrow-left" class="text-gray-700 dark:text-white w-6 h-6" />
                 </UButton>
 
@@ -36,14 +36,14 @@
             </div>
 
             <USlideover side="left" :open="open" @close="open = false">
-              <UButton class="absolute top-4 left-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="open = true">
+              <UButton class="absolute top-4 left-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { open = true }">
                 <UIcon name="i-lucide-send" class="text-gray-700 dark:text-white w-6 h-6" />
               </UButton>
 
               <template #header>
                 <div>
                   <h2 class="p-2 text-xl font-bold dark:text-white">Create New Post</h2>
-                  <UButton class="absolute top-5 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="open = false">
+                  <UButton class="absolute top-5 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { open = false }">
                     <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
                   </UButton>
                 </div>
@@ -129,7 +129,7 @@
           <div class="bg-white dark:bg-gray-900 rounded-lg shadow-md mb-4">
             <div class="flex items-center gap-3 p-4">
               <UAvatar class="w-12 h-12" size="2xl" :alt="userName" :src="user?.photoURL || ''" @click="router.push(`/profile/${user?.uid}`)" />
-              <UButton class="w-full text-left text-gray-400 active:bg-white bg-white dark:bg-gray-900 hover:bg-gray-200 dark:hover:bg-gray-800" @click="open = true">Share your knowledge...</UButton>
+              <UButton class="w-full text-left text-gray-400 active:bg-white bg-white dark:bg-gray-900 hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { open = true }">Share your knowledge...</UButton>
             </div>
           </div>
 
@@ -227,7 +227,7 @@
                     <template #header>
                       <div class="flex items-center justify-center py-2">
                         <h2 class="text-xl font-bold text-center">Comments</h2>
-                        <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200" @click="activePost = null">
+                        <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200" @click="() => { activePost = null }">
                           <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
                         </UButton>
                       </div>
@@ -316,7 +316,7 @@
             <template #header>
               <div class="flex items-center justify-center py-2">
                 <h2 class="text-xl font-bold text-center">Share Post</h2>
-                <UButton class="absolute top-5.5 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="shareModalPost = null">
+                <UButton class="absolute top-5.5 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { shareModalPost = null }">
                   <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
                 </UButton>
               </div>
@@ -367,11 +367,11 @@
                     </div>
                   <div>
                     <USlideover side="right" :open="menu" @close="menu = false">
-                      <UButton icon="i-lucide-user-round" class="p-2 text-gray-700 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="menu = true" />
+                      <UButton icon="i-lucide-user-round" class="p-2 text-gray-700 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { menu = true }" />
                       <template #header>
                         <div class="flex items-center justify-center py-2">
                           <h2 class="text-xl font-bold text-center">User Menu</h2>
-                          <UButton class="absolute top-5.5 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="menu = false">
+                          <UButton class="absolute top-5.5 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { menu = false }">
                             <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
                           </UButton>
                         </div>
@@ -538,14 +538,25 @@
       let mediaType: 'image' | 'video' | null = null
 
       if (postMediaFile.value) {
-        const { getStorage, ref: storageRef, uploadBytes, getDownloadURL } = await import('firebase/storage')
-        const storage = getStorage()
-        const ext = postMediaFile.value.name.split('.').pop()
-        const path = `posts/${user.value?.uid}/${Date.now()}.${ext}`
-        const fileRef = storageRef(storage, path)
-        await uploadBytes(fileRef, postMediaFile.value)
-        mediaUrl = await getDownloadURL(fileRef)
-        mediaType = postMediaType.value
+        const formData = new FormData()
+        formData.append('file', postMediaFile.value)
+        formData.append('upload_preset', 'kizunahub')
+
+        const response = await fetch(
+          'https://api.cloudinary.com/v1_1/r0xbtyut/auto/upload',
+          {
+            method: 'POST',
+            body: formData,
+          }
+        )
+
+        const data = await response.json()
+        if (data.secure_url) {
+          mediaUrl = data.secure_url
+          mediaType = postMediaType.value
+        } else {
+          throw new Error('Cloudinary upload failed')
+        }
       }
 
       await createPost(

@@ -84,7 +84,7 @@
         <UButton
           class="w-full rounded-full bg-blue-500 hover:bg-blue-600 text-white font-semibold justify-center"
           icon="i-lucide-mail"
-          @click="showContactModal = true"
+          @click="() => { showContactModal = true }"
         >
           Contact Support
         </UButton>
@@ -111,7 +111,7 @@
       </template>
       <template #footer>
         <div class="flex gap-2 justify-end">
-          <UButton variant="ghost" class="text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800" @click="showContactModal = false">Cancel</UButton>
+          <UButton variant="ghost" class="text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800" @click="() => { showContactModal = false }">Cancel</UButton>
           <UButton
             :disabled="!contactSubject.trim() || !contactMessage.trim() || sending"
             :loading="sending"

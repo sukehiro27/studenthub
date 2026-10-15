@@ -16,11 +16,11 @@
           <span class="flex justify-center pb-2">{{ profileUser.bio || "No bio yet" }}</span>
   
         <div class="flex gap-3 p-4">
-          <UButton v-if="isOwnProfile" class="w-full bg-blue-500 text-lg text-white flex justify-center font-semibold rounded-full hover:bg-gray-200 dark:hover:bg-gray-800" @click="editProfile()">Edit Profile</UButton>
+          <UButton v-if="isOwnProfile" class="w-full bg-blue-500 text-lg text-white flex justify-center font-semibold rounded-full hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { editProfile() }">Edit Profile</UButton>
   
           <template v-else>
-            <UButton class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full hover:bg-gray-200 dark:hover:bg-gray-800" :disable="isFollowing" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : isFollowedByUser ? 'Follow Back' : 'Follow' }}</UButton>
-            <UButton v-if="canMessage" class="w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full hover:bg-gray-200 dark:hover:bg-gray-800" @click="sendMessage()">Message</UButton>
+            <UButton class="cursor-pointer w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full hover:bg-blue-400 dark:hover:bg-blue-400" :disable="isFollowing" @click="toggleFollow">{{ isFollowing ? 'Unfollow' : isFollowedByUser ? 'Follow Back' : 'Follow' }}</UButton>
+            <UButton v-if="canMessage" class="cursor-pointer w-full bg-blue-500 text-lg flex justify-center font-semibold rounded-full hover:bg-blue  -400 dark:hover:bg-blue-400" @click="sendMessage()">Message</UButton>
           </template>
         </div>
       </div>
@@ -130,7 +130,7 @@
                         <template #header>
                           <div class="flex items-center justify-center py-2">
                             <h2 class="text-xl font-bold text-center">Comments</h2>
-                            <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200 hover:bg-gray-200 dark:hover:bg-gray-800" @click="activePost = null">
+                            <UButton class="absolute top-5.5 right-4 bg-transparent active:bg-gray-200 hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { activePost = null }">
                               <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
                             </UButton>
                           </div>

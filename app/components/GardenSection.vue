@@ -96,7 +96,7 @@
           @click="handleWater"
         >
           <span>{{ alreadyWatered ? '✅' : '💧' }}</span>
-          <span>{{ alreadyWatered ? 'Nadilig mo na ngayon' : 'Diligan ang halaman' }}</span>
+          <span>{{ alreadyWatered ? 'Watered' : 'Water Plant' }}</span>
         </button>
         <p v-if="waterMessage" class="text-xs text-center mt-1 text-emerald-600 dark:text-emerald-400 animate-fade-in">
           {{ waterMessage }}
@@ -106,14 +106,14 @@
       <!-- Own profile hint -->
       <div v-else-if="isOwnProfile" class="mt-3 text-center">
         <p class="text-xs text-emerald-600 dark:text-emerald-400 italic">
-          Ang iyong halaman ay lumalaki habang nag-a-active ka 🌱
+          Tip: Share your profile to let friends water your plant! 🌱
         </p>
       </div>
 
       <!-- Last active -->
       <div v-if="garden.lastActive" class="mt-3 text-center">
         <p class="text-[10px] text-emerald-500 dark:text-emerald-500">
-          Huling aktibo: {{ formatTime(garden.lastActive) }}
+          Last active: {{ formatTime(garden.lastActive) }}
         </p>
       </div>
     </div>
@@ -215,10 +215,10 @@ const handleWater = async () => {
 const formatTime = (date: Date): string => {
   const now = new Date()
   const diff = Math.floor((now.getTime() - date.getTime()) / 1000)
-  if (diff < 60) return 'Kaaalis lang'
-  if (diff < 3600) return `${Math.floor(diff / 60)} minuto ang nakalipas`
-  if (diff < 86400) return `${Math.floor(diff / 3600)} oras ang nakalipas`
-  return `${Math.floor(diff / 86400)} araw ang nakalipas`
+  if (diff < 60) return 'Just now'
+  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`
+  if (diff < 86400) return `${Math.floor(diff / 3600)} hours ago`
+  return `${Math.floor(diff / 86400)} days ago`
 }
 </script>
 

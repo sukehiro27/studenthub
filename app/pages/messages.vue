@@ -10,7 +10,7 @@
             icon="i-lucide-users"
             class="bg-transparent text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
             title="Create Group Chat"
-            @click="showGroupModal = true"
+            @click="() => { showGroupModal = true }"
             
           />
           <!-- New DM Button -->
@@ -18,7 +18,7 @@
             icon="i-lucide-edit"
             class="bg-transparent text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
             title="New Message"
-            @click="back = true"
+            @click="() => { back = true }"
             
           />
         </div>
@@ -27,7 +27,7 @@
       <!-- ── Search DM Slideover ──────────────────────────────────────── -->
       <USlideover side="right" :open="back" @close="back = false">
         <template #header>
-          <UButton class="absolute top-4 left-0 bg-transparent active:bg-gray-200" @click="back = false">
+          <UButton class="absolute top-4 left-0 bg-transparent active:bg-gray-200" @click="() => { back = false }">
             <UIcon name="i-lucide-arrow-left" class="text-gray-700 dark:text-white w-6 h-6" />
           </UButton>
           <div class="fixed top-0 p-4 w-full pr-16">
@@ -115,7 +115,7 @@
         </template>
         <template #footer>
           <div class="flex gap-2 justify-end">
-            <UButton variant="ghost" class="text-red-500 hover:bg-gray-200 dark:hover:bg-gray-800" @click="showGroupModal = false">Cancel</UButton>
+            <UButton variant="ghost" class="text-red-500 hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { showGroupModal = false }">Cancel</UButton>
             <UButton
               :disabled="selectedMembers.length < 1 || !groupName.trim() || creatingGroup"
               :loading="creatingGroup"
@@ -222,11 +222,11 @@
               <div><NotificationPanel /></div>
               <div>
                 <USlideover side="right" :open="menu" @close="menu = false">
-                  <UButton icon="i-lucide-user-round" class="p-2 text-gray-700 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="menu = true" />
+                  <UButton icon="i-lucide-user-round" class="p-2 text-gray-700 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { menu = true }" />
                   <template #header>
                     <div class="flex items-center justify-center py-2">
                       <h2 class="text-xl font-bold text-center">User Menu</h2>
-                      <UButton class="absolute top-5.5 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="menu = false">
+                      <UButton class="absolute top-5.5 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { menu = false }">
                         <UIcon name="i-lucide-x" class="text-gray-700 dark:text-white w-6 h-6" />
                       </UButton>
                     </div>

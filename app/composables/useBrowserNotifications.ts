@@ -94,9 +94,9 @@ export const notifyNewMessage = (
     {
       body,
       icon: payload.senderAvatar || '/favicon.ico',
-      tag: `chat-${payload.chatId}`,   // collapses duplicate notifs per chat
+      tag: `chat-${payload.chatId}`,
       renotify: true,
-    },
+    } as NotificationOptions & { renotify: boolean },
     navigateTo
       ? () => navigateTo(`/messages/${payload.chatId}`)
       : undefined

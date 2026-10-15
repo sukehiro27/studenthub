@@ -134,11 +134,23 @@ async function onSubmit(_event: FormSubmitEvent<Schema>) {
 
   try {
     // Set Firebase persistence based on Remember Me
-    // browserLocalPersistence = stays logged in even after closing browser
-    // browserSessionPersistence = logs out when browser/tab is closed
     await setPersistence(auth, rememberMe.value ? browserLocalPersistence : browserSessionPersistence)
 
-    await signInWithEmailAndPassword(auth, state.email!, state.password!)
+    // 1. Authenticate user with email and password
+    const userCredential = await signInWithEmailAndPassword(auth, state.email!, state.password!)
+    const user = userCredential.user
+
+    // 2. Check if email is verified
+    if (!user.emailVerified) {
+      toast.add({
+        title: 'Email Not Verified',
+        description: 'Please check your email inbox and verify your account before logging in.',
+        color: 'warning',
+      })
+      // Sign out the user to prevent access until email is verified
+      await auth.signOut()
+      return
+    }
 
     // Save or clear email based on Remember Me
     if (rememberMe.value) {
