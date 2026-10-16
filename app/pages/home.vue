@@ -9,7 +9,7 @@
             </NuxtLink>
 
             <UButton class="absolute top-4 right-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { openSearch = true }">
-              <UIcon name="i-lucide-search" class="text-gray-700 dark:text-white w-6 h-6" />
+              <UIcon name="i-lucide-search" class="text-gray-700 dark:text-white w-6 h-6 cursor-pointer" />
             </UButton>
 
             <div v-if="openSearch" class="backdrop-blur-sm pointer-events-auto transition-opacity duration-300 fixed inset-0 bg-white dark:bg-gray-900 bg-opacity-50 z-40">
@@ -36,7 +36,7 @@
             </div>
 
             <USlideover side="left" :open="open" @close="open = false">
-              <UButton class="absolute top-4 left-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { open = true }">
+              <UButton class="absolute top-4 left-4 bg-transparent hover:bg-gray-200 dark:hover:bg-gray-800 cursor-pointer" @click="() => { open = true }">
                 <UIcon name="i-lucide-send" class="text-gray-700 dark:text-white w-6 h-6" />
               </UButton>
 
@@ -128,8 +128,8 @@
 
           <div class="bg-white dark:bg-gray-900 rounded-lg shadow-md mb-4">
             <div class="flex items-center gap-3 p-4">
-              <UAvatar class="w-12 h-12" size="2xl" :alt="userName" :src="user?.photoURL || ''" @click="router.push(`/profile/${user?.uid}`)" />
-              <UButton class="w-full text-left text-gray-400 active:bg-white bg-white dark:bg-gray-900 hover:bg-gray-200 dark:hover:bg-gray-800" @click="() => { open = true }">Share your knowledge...</UButton>
+              <UAvatar class="w-12 h-12 cursor-pointer" size="2xl" :alt="userName" :src="user?.photoURL || ''" @click="router.push(`/profile/${user?.uid}`)" />
+              <UButton class="w-full text-left text-gray-400 active:bg-white bg-white dark:bg-gray-900 hover:bg-gray-200 dark:hover:bg-gray-800 cursor-pointer" @click="() => { open = true }">Share your knowledge...</UButton>
             </div>
           </div>
 
@@ -143,8 +143,8 @@
                 @click="(post as any).postType === 'profile_picture' ? openViewer(post.avatar, 'image', post) : goToProfile(post.userId)"
               />
               <div class="flex-1">
-                <p class="text-md font-semibold text-gray-600 dark:text-white" @click="goToProfile(post.userId)">{{ post.name }}</p>
-                <p class="text-sm text-gray-400">{{ formatPostTime(post.createdAt) }} • {{ post.privacy }}</p>
+                <p class="text-md font-semibold text-gray-600 dark:text-white cursor-pointer" @click="goToProfile(post.userId)">{{ post.name }}</p>
+                <p class="text-sm text-gray-400 cursor-pointer">{{ formatPostTime(post.createdAt) }} • {{ post.privacy }}</p>
               </div>
 
               <div>
