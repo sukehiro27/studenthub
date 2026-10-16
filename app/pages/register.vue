@@ -195,15 +195,7 @@ async function onSubmit(_event: FormSubmitEvent<Schema>) {
     // 2. Update the Firebase Auth profile
     await updateProfile(firebaseUser, { displayName, photoURL })
 
-    // 3. Send Email Verification
-    await sendEmailVerification(firebaseUser)
-
-    // Sign out the user to prevent access until email is verified
-    await signOut(auth)
-
-    navigateTo('/')
-
-    // 4. Save user data to Firestore
+    // 3. Save user data to Firestore
     await setDoc(doc(db, 'users', firebaseUser.uid), {
       userId: firebaseUser.uid,
       displayName,
@@ -213,6 +205,14 @@ async function onSubmit(_event: FormSubmitEvent<Schema>) {
       followers: [],
       following: [],
     })
+    // 4. Send Email Verification
+    await sendEmailVerification(firebaseUser)
+
+    // Sign out the user to prevent access until email is verified
+    await signOut(auth)
+
+    navigateTo('/')
+
 
     toast.add({
       title: 'Success',
